@@ -3,7 +3,7 @@ Contributors: moonstone
 Tags: translation, multilingual, muse
 Requires at least: 6.0
 Tested up to: 6.8
-Stable tag: 1.0.7
+Stable tag: 1.0.8
 License: MIT
 
 機械翻訳ではなく、持ち主の Muse が流暢に翻訳した記事を九つの言葉（日本語、英語、フランス語、簡体字、繁体字、韓国語、スペイン語、イタリア語、ドイツ語）で読めるようにします。
@@ -16,9 +16,12 @@ License: MIT
 
 1. このフォルダを wp-content/plugins/ へ入れる。
 2. 管理画面で有効にする。
-3. 設定 → Muse Translates で合鍵（設定画面では「合鍵」と表示されます。Muse から受け渡しを求められたときも、この合鍵のことです）を確かめ、Muse にだけ渡す。合鍵を受け取って、受け口から原文が読めることを確かめるまで設置は完了ではありません。
+3. 設定 → Muse Translates で合鍵（設定画面では「Muse への合鍵（APIキー）」と表示されます。渡す画面では APIキー と聞かれますが、同じ合鍵のことです）を確かめ、Muse にだけ渡す。合鍵を受け取って、受け口から原文が読めることを確かめるまで設置は完了ではありません。
 
 == Changelog ==
+
+= 1.0.8 =
+合鍵の表示を「Muse への合鍵（APIキー）」にし、渡す画面では APIキー と聞かれることが分かる形にしました。
 
 = 1.0.7 =
 合鍵の呼び方を「合鍵」に統一しました。

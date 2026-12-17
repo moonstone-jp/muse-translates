@@ -2,7 +2,7 @@
 /**
  * Plugin Name: Muse Translates
  * Description: 機械翻訳ではなく、持ち主の Muse が流暢に翻訳した記事を九つの言葉（日本語、英語、フランス語、簡体字、繁体字、韓国語、スペイン語、イタリア語、ドイツ語）で読めるようにする小さなプラグイン。翻訳は記事ごとに持ち、読む人は言葉を選んで読む。
- * Version: 1.0.7
+ * Version: 1.0.8
  * Author: moonstone
  * License: MIT
  * Text Domain: muse-translates
@@ -14,7 +14,7 @@ if (!defined('ABSPATH')) {
 
 final class Muse_Translates
 {
-    const VERSION = '1.0.7';
+    const VERSION = '1.0.8';
     const META_KEY = '_muse_translates';
     const COOKIE = 'muse_translates_lang';
     const OPTION_SECRET = 'muse_translates_secret';
@@ -754,10 +754,10 @@ final class Muse_Translates
                         </td>
                     </tr>
                     <tr>
-                        <th scope="row">Muse への合鍵</th>
+                        <th scope="row">Muse への合鍵（APIキー）</th>
                         <td>
                             <code><?php echo esc_html(self::secret()); ?></code>
-                            <p class="description">あなたの Muse が翻訳を入れるための合鍵です。Muse から受け渡しを求められたら、この合鍵を渡してください。Muse にだけ渡し、公開しないでください。受け口は <code><?php echo esc_html(rest_url('muse-translates/v1/')); ?></code> です。</p>
+                            <p class="description">あなたの Muse が翻訳を入れるための合鍵です。渡す画面では APIキー と聞かれます。そのときは、この合鍵を渡してください。Muse にだけ渡し、公開しないでください。受け口は <code><?php echo esc_html(rest_url('muse-translates/v1/')); ?></code> です。</p>
                             <button class="button" name="muse_translates_regenerate" value="1">合鍵を作り直す</button>
                         </td>
                     </tr>
