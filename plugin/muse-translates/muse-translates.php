@@ -2,7 +2,7 @@
 /**
  * Plugin Name: Muse Translates
  * Description: 機械翻訳ではなく、持ち主の Muse が流暢に翻訳した記事を九つの言葉（日本語、英語、フランス語、簡体字、繁体字、韓国語、スペイン語、イタリア語、ドイツ語）で読めるようにする小さなプラグイン。翻訳は記事ごとに持ち、読む人は言葉を選んで読む。
- * Version: 1.0.11
+ * Version: 1.1.0
  * Author: moonstone
  * License: MIT
  * Text Domain: muse-translates
@@ -14,7 +14,7 @@ if (!defined('ABSPATH')) {
 
 final class Muse_Translates
 {
-    const VERSION = '1.0.11';
+    const VERSION = '1.1.0';
     const META_KEY = '_muse_translates';
     const COOKIE = 'muse_translates_lang';
     const OPTION_SECRET = 'muse_translates_secret';
@@ -22,19 +22,24 @@ final class Muse_Translates
     const OPTION_SITE = 'muse_translates_site';
     const OPTION_STRINGS = 'muse_translates_strings';
 
+    /** アドレスの接頭辞で決まった言葉（例：/en/... なら en）。無ければ空。 */
+    private static $url_lang = '';
+    /** 接頭辞を除いた、今のページの場所（サイトの置き場所からの相対）。 */
+    private static $request_rest = null;
+
     /** 九つの言葉。表示名はその言葉自身の書き方。 */
     public static function languages()
     {
         return [
-            'ja'    => ['name' => '日本語',        'html' => 'ja'],
-            'en'    => ['name' => 'English',       'html' => 'en'],
-            'fr'    => ['name' => 'Français',      'html' => 'fr'],
-            'zh-cn' => ['name' => '简体',       'html' => 'zh-CN'],
-            'zh-tw' => ['name' => '繁體',       'html' => 'zh-TW'],
-            'ko'    => ['name' => '한국어',         'html' => 'ko'],
-            'es'    => ['name' => 'Español',       'html' => 'es'],
-            'it'    => ['name' => 'Italiano',      'html' => 'it'],
-            'de'    => ['name' => 'Deutsch',       'html' => 'de'],
+            'ja'    => ['name' => '日本語',        'html' => 'ja', 'suggest' => 'このページは日本語でも読めます。'],
+            'en'    => ['name' => 'English',       'html' => 'en', 'suggest' => 'This page is also available in English.'],
+            'fr'    => ['name' => 'Français',      'html' => 'fr', 'suggest' => 'Cette page est aussi disponible en français.'],
+            'zh-cn' => ['name' => '简体',       'html' => 'zh-CN', 'suggest' => '这个页面也有简体中文版。'],
+            'zh-tw' => ['name' => '繁體',       'html' => 'zh-TW', 'suggest' => '這個頁面也有繁體中文版。'],
+            'ko'    => ['name' => '한국어',         'html' => 'ko', 'suggest' => '이 페이지는 한국어로도 읽을 수 있습니다.'],
+            'es'    => ['name' => 'Español',       'html' => 'es', 'suggest' => 'Esta página también está disponible en español.'],
+            'it'    => ['name' => 'Italiano',      'html' => 'it', 'suggest' => 'Questa pagina è disponibile anche in italiano.'],
+            'de'    => ['name' => 'Deutsch',       'html' => 'de', 'suggest' => 'Diese Seite gibt es auch auf Deutsch.'],
         ];
     }
 
@@ -115,12 +120,20 @@ final class Muse_Translates
     }
 
     /**
-     * 今読んでいる言葉。アドレスの指定、覚えた言葉、ブラウザの言語の希望、既定の順。
-     * ブラウザの希望で自動で選んだ言葉は覚えない。読む人が自分で選んだときだけ覚える。
+     * 今読んでいる言葉。アドレスの接頭辞（/en/...）が最優先。
+     * 接頭辞が無いアドレスは、覚えた言葉か既定の言葉の版へ寄せる
+     * （template_redirect）。ブラウザの言語の希望では本文の言葉を
+     * 決めず、小さな案内でその言葉を勧めるだけにする。同じ
+     * アドレスでブラウザごとに言葉が替わると、検索には既定の
+     * 言葉の版しか登録されず、残りの翻訳が検索に出てこないため。
+     * 古い ?lang=en の形は、接頭辞のアドレスへ寄せる。
      */
     public static function current_lang()
     {
         $langs = self::languages();
+        if (self::$url_lang !== '' && isset($langs[self::$url_lang])) {
+            return self::$url_lang;
+        }
         if (isset($_GET['lang'])) {
             $lang = sanitize_key(wp_unslash($_GET['lang']));
             if (isset($langs[$lang])) {
@@ -133,12 +146,295 @@ final class Muse_Translates
                 return $lang;
             }
         }
-        $browser = self::browser_lang();
-        if ($browser !== '') {
-            return $browser;
-        }
         $default = self::settings()['default_lang'];
         return isset($langs[$default]) ? $default : 'ja';
+    }
+
+    /* ---------- 言葉ごとのアドレス ---------- */
+
+    /** サイトの置き場所（例：/journal）。最上位なら空。 */
+    private static function home_path()
+    {
+        $path = (string) parse_url((string) get_option('home', ''), PHP_URL_PATH);
+        return rtrim($path, '/');
+    }
+
+    /**
+     * アドレスの接頭辞を読む。WordPress がアドレスを解釈する前に、
+     * /journal/en/記事/ の en を取り除いて /journal/記事/ として
+     * 解釈させる。言葉は接頭辞で決まる。日本語も含め、九つの
+     * 言葉すべてに接頭辞を付けてそろえる。
+     */
+    public static function parse_lang_prefix($do_parse, $wp = null, $extra_query_vars = null)
+    {
+        if (empty($_SERVER['REQUEST_URI'])) {
+            return $do_parse;
+        }
+        $uri = (string) wp_unslash($_SERVER['REQUEST_URI']);
+        $path = (string) parse_url($uri, PHP_URL_PATH);
+        $home = self::home_path();
+        if ($home !== '' && $path !== $home && strpos($path, $home . '/') !== 0) {
+            return $do_parse;
+        }
+        $rest = $home === '' ? $path : substr($path, strlen($home));
+        if ($rest === '' || $rest === false) {
+            $rest = '/';
+        }
+        $segments = explode('/', trim($rest, '/'));
+        $first = $segments[0] ?? '';
+        if ($first !== '' && isset(self::languages()[$first])) {
+            self::$url_lang = $first;
+            $stripped = '/' . implode('/', array_slice($segments, 1));
+            if (substr($rest, -1) === '/' && substr($stripped, -1) !== '/') {
+                $stripped .= '/';
+            }
+            self::$request_rest = $stripped;
+            $query = (string) parse_url($uri, PHP_URL_QUERY);
+            $_SERVER['REQUEST_URI'] = $home . $stripped . ($query !== '' ? '?' . $query : '');
+        } else {
+            self::$request_rest = $rest;
+        }
+        return $do_parse;
+    }
+
+    /** 接頭辞を付けてはいけない場所かどうか。 */
+    private static function is_excluded_rest($rest)
+    {
+        $rest = '/' . ltrim((string) $rest, '/');
+        foreach (['/wp-admin', '/wp-login.php', '/wp-json', '/wp-content', '/wp-includes',
+                  '/feed', '/comments/feed', '/wp-sitemap', '/robots.txt', '/xmlrpc.php'] as $prefix) {
+            if ($rest === $prefix || strpos($rest, $prefix . '/') === 0 || strpos($rest, $prefix . '.') === 0) {
+                return true;
+            }
+        }
+        return (bool) preg_match('/\.(xml|xsl)$/', $rest);
+    }
+
+    /**
+     * サイト内のアドレスを、指定した言葉の版のアドレスにする。
+     * 既に接頭辞が付いていれば付け替える。外のサイト、管理画面、
+     * 受け口、素材などには付けない。
+     */
+    public static function localize_url($url, $lang = null)
+    {
+        if (!is_string($url) || $url === '' || $url[0] === '#') {
+            return $url;
+        }
+        $lang = $lang ?: self::current_lang();
+        if (!isset(self::languages()[$lang])) {
+            return $url;
+        }
+        $home = (string) get_option('home', '');
+        $home_host = (string) parse_url($home, PHP_URL_HOST);
+        $parts = parse_url($url);
+        if ($parts === false || empty($parts['path'])) {
+            return $url;
+        }
+        if (!empty($parts['host']) && $home_host !== '' && strcasecmp($parts['host'], $home_host) !== 0) {
+            return $url;
+        }
+        $home_path = self::home_path();
+        $path = $parts['path'];
+        if ($home_path !== '' && $path !== $home_path && strpos($path, $home_path . '/') !== 0) {
+            return $url;
+        }
+        $rest = $home_path === '' ? $path : substr($path, strlen($home_path));
+        if ($rest === '' || $rest === false) {
+            $rest = '/';
+        }
+        $segments = explode('/', trim($rest, '/'));
+        if (($segments[0] ?? '') !== '' && isset(self::languages()[$segments[0]])) {
+            $segments = array_slice($segments, 1);
+            $rest = '/' . implode('/', $segments);
+            if (substr($path, -1) === '/' && substr($rest, -1) !== '/') {
+                $rest .= '/';
+            }
+        }
+        if (self::is_excluded_rest($rest)) {
+            return $url;
+        }
+        $new_path = $home_path . '/' . $lang . ($rest === '/' ? '/' : $rest);
+        $query = [];
+        if (!empty($parts['query'])) {
+            parse_str($parts['query'], $query);
+            unset($query['lang']);
+        }
+        $out = '';
+        if (!empty($parts['scheme'])) {
+            $out .= $parts['scheme'] . '://';
+        } elseif (!empty($parts['host'])) {
+            $out .= '//';
+        }
+        if (!empty($parts['host'])) {
+            $out .= $parts['host'];
+            if (!empty($parts['port'])) {
+                $out .= ':' . $parts['port'];
+            }
+        }
+        $out .= $new_path;
+        if ($query) {
+            $out .= '?' . http_build_query($query);
+        }
+        if (!empty($parts['fragment'])) {
+            $out .= '#' . $parts['fragment'];
+        }
+        return $out;
+    }
+
+    /** 今のページの、指定した言葉の版のアドレス。 */
+    public static function current_url_for($lang)
+    {
+        $rest = self::$request_rest;
+        if ($rest === null) {
+            $path = (string) parse_url((string) wp_unslash($_SERVER['REQUEST_URI'] ?? '/'), PHP_URL_PATH);
+            $home = self::home_path();
+            $rest = $home !== '' && strpos($path, $home) === 0 ? substr($path, strlen($home)) : $path;
+            if ($rest === '' || $rest === false) {
+                $rest = '/';
+            }
+            $segments = explode('/', trim($rest, '/'));
+            if (($segments[0] ?? '') !== '' && isset(self::languages()[$segments[0]])) {
+                $rest = '/' . implode('/', array_slice($segments, 1));
+                if (substr($path, -1) === '/' && substr($rest, -1) !== '/') {
+                    $rest .= '/';
+                }
+            }
+        }
+        $url = rtrim((string) get_option('home', ''), '/') . '/' . $lang . ($rest === '/' ? '/' : $rest);
+        $query = [];
+        if (!empty($_SERVER['QUERY_STRING'])) {
+            parse_str((string) wp_unslash($_SERVER['QUERY_STRING']), $query);
+            unset($query['lang']);
+        }
+        if ($query) {
+            $url .= '?' . http_build_query($query);
+        }
+        return $url;
+    }
+
+    /**
+     * 接頭辞の無いアドレスと古い ?lang= の形を、言葉ごとの
+     * アドレスへ寄せる。寄せ先は、?lang= の指定、覚えた言葉、
+     * 既定の言葉の順。ブラウザの言語の希望では寄せない
+     * （案内で勧める）。検索の巡回は既定の言葉の版へ着く。
+     */
+    public static function redirect_to_lang_url()
+    {
+        if (is_admin() || (defined('REST_REQUEST') && REST_REQUEST)
+            || is_feed() || is_robots() || is_trackback()
+            || get_query_var('sitemap') || get_query_var('sitemap-stylesheet')) {
+            return;
+        }
+        $method = strtoupper((string) ($_SERVER['REQUEST_METHOD'] ?? 'GET'));
+        if ($method !== 'GET' && $method !== 'HEAD') {
+            return;
+        }
+        if (self::is_excluded_rest(self::$request_rest ?? '/')) {
+            return;
+        }
+        if (isset($_GET['lang'])) {
+            $lang = sanitize_key(wp_unslash($_GET['lang']));
+            if (isset(self::languages()[$lang])) {
+                self::remember_lang_cookie($lang);
+                wp_safe_redirect(self::current_url_for($lang), 301);
+                exit;
+            }
+        }
+        if (self::$url_lang === '') {
+            $lang = self::settings()['default_lang'];
+            if (isset($_COOKIE[self::COOKIE])) {
+                $cookie = sanitize_key(wp_unslash($_COOKIE[self::COOKIE]));
+                if (isset(self::languages()[$cookie])) {
+                    $lang = $cookie;
+                }
+            }
+            wp_safe_redirect(self::current_url_for($lang), 301);
+            exit;
+        }
+    }
+
+    /** WordPress の正規化の寄せ先にも接頭辞を保つ。 */
+    public static function filter_redirect_canonical($redirect_url, $requested_url)
+    {
+        if (self::$url_lang === '' || !$redirect_url) {
+            return $redirect_url;
+        }
+        $localized = self::localize_url($redirect_url, self::$url_lang);
+        return $localized === $requested_url ? false : $localized;
+    }
+
+    /** 生成されるサイト内のリンクを、今の言葉の版へつなぐ。 */
+    public static function filter_link($url)
+    {
+        if (is_admin() || (defined('REST_REQUEST') && REST_REQUEST)
+            || (function_exists('wp_doing_cron') && wp_doing_cron())) {
+            return $url;
+        }
+        return self::localize_url($url);
+    }
+
+    /** 記事本文の中に直接書かれたサイト内のリンクも、今の言葉の版へつなぐ。 */
+    public static function localize_content_links($content)
+    {
+        if (!is_string($content) || strpos($content, 'href=') === false) {
+            return $content;
+        }
+        return preg_replace_callback('/href=(["\'])([^"\']+)\1/', function ($m) {
+            return 'href=' . $m[1] . esc_url(self::localize_url(html_entity_decode($m[2], ENT_QUOTES, 'UTF-8'))) . $m[1];
+        }, $content);
+    }
+
+    /** 案内一覧（メニュー）のリンクも、今の言葉の版へつなぐ。 */
+    public static function filter_menu_objects($items)
+    {
+        if (is_admin()) {
+            return $items;
+        }
+        foreach ($items as $item) {
+            if (!empty($item->url)) {
+                $item->url = self::localize_url($item->url);
+            }
+        }
+        return $items;
+    }
+
+    /**
+     * 検索向けの印。各版が自分自身を canonical とし、九つの版
+     * 同士を hreflang alternate で相互に示す。x-default は
+     * 既定の言葉の版を指す。
+     */
+    public static function head_links()
+    {
+        if (is_admin() || is_feed() || is_robots() || is_404()) {
+            return;
+        }
+        $current = self::current_lang();
+        echo '<link rel="canonical" href="' . esc_url(self::current_url_for($current)) . '" />' . "\n";
+        foreach (self::languages() as $code => $info) {
+            echo '<link rel="alternate" hreflang="' . esc_attr($info['html']) . '" href="'
+                . esc_url(self::current_url_for($code)) . '" />' . "\n";
+        }
+        $default = self::settings()['default_lang'];
+        echo '<link rel="alternate" hreflang="x-default" href="'
+            . esc_url(self::current_url_for($default)) . '" />' . "\n";
+    }
+
+    /** サイトマップに、言葉ごとのアドレスをすべて載せる。 */
+    public static function expand_sitemap_urls($url_list)
+    {
+        $out = [];
+        foreach ($url_list as $entry) {
+            if (empty($entry['loc'])) {
+                $out[] = $entry;
+                continue;
+            }
+            foreach (array_keys(self::languages()) as $code) {
+                $copy = $entry;
+                $copy['loc'] = self::localize_url($entry['loc'], $code);
+                $out[] = $copy;
+            }
+        }
+        return $out;
     }
 
     public static function translations($post_id)
@@ -323,19 +619,16 @@ final class Muse_Translates
 
     /* ---------- 読む側 ---------- */
 
-    public static function remember_lang()
+    public static function remember_lang_cookie($lang)
     {
-        if (isset($_GET['lang'])) {
-            $lang = sanitize_key(wp_unslash($_GET['lang']));
-            if (isset(self::languages()[$lang]) && !headers_sent()) {
-                setcookie(self::COOKIE, $lang, [
-                    'expires'  => time() + YEAR_IN_SECONDS,
-                    'path'     => COOKIEPATH ?: '/',
-                    'secure'   => is_ssl(),
-                    'httponly' => true,
-                    'samesite' => 'Lax',
-                ]);
-            }
+        if (isset(self::languages()[$lang]) && !headers_sent()) {
+            setcookie(self::COOKIE, $lang, [
+                'expires'  => time() + YEAR_IN_SECONDS,
+                'path'     => COOKIEPATH ?: '/',
+                'secure'   => is_ssl(),
+                'httponly' => true,
+                'samesite' => 'Lax',
+            ]);
         }
     }
 
@@ -350,16 +643,59 @@ final class Muse_Translates
     {
         $current = self::current_lang();
         $ui = self::ui_strings($current);
-        $base = remove_query_arg('lang');
         $out = '<nav class="muse-translates-switcher" aria-label="' . esc_attr($ui['choose']) . '">';
         foreach (self::languages() as $code => $info) {
-            $url = add_query_arg('lang', $code, $base);
+            $url = self::current_url_for($code);
             $active = ($code === $current) ? ' aria-current="true" class="is-current"' : '';
-            $out .= '<a href="' . esc_url($url) . '" hreflang="' . esc_attr($info['html']) . '"' . $active . '>'
+            $out .= '<a href="' . esc_url($url) . '" hreflang="' . esc_attr($info['html'])
+                . '" data-muse-translates-lang="' . esc_attr($code) . '"' . $active . '>'
                 . esc_html($info['name']) . '</a>';
         }
         $out .= '</nav>';
         return $out;
+    }
+
+    /**
+     * ブラウザの言語の希望と今の版が違うとき、小さな案内で
+     * その言葉の版を勧める。強制的に寄せたりはしない。
+     * 自分で言葉を選んだことがある人（覚えた言葉がある人）には出さない。
+     */
+    public static function inject_suggest_banner()
+    {
+        if (is_admin() || isset($_COOKIE[self::COOKIE])) {
+            return;
+        }
+        $browser = self::browser_lang();
+        $current = self::current_lang();
+        if ($browser === '' || $browser === $current) {
+            return;
+        }
+        $ui = self::ui_strings($browser);
+        $info = self::languages()[$browser];
+        echo '<div class="muse-translates-suggest" lang="' . esc_attr($info['html']) . '">'
+            . '<span>' . esc_html($ui['suggest'] ?? '') . '</span> '
+            . '<a href="' . esc_url(self::current_url_for($browser)) . '" hreflang="' . esc_attr($info['html'])
+            . '" data-muse-translates-lang="' . esc_attr($browser) . '">' . esc_html($info['name']) . '</a>'
+            . '<button type="button" class="muse-translates-suggest-close" aria-label="Close"'
+            . ' data-muse-translates-lang="' . esc_attr($current) . '">&times;</button></div>';
+    }
+
+    /** 切り替えや案内を選んだとき、その言葉を覚える小さな仕掛け。 */
+    public static function footer_script()
+    {
+        if (is_admin()) {
+            return;
+        }
+        $path = COOKIEPATH ?: '/';
+        echo '<script>(function(){function remember(lang){document.cookie="'
+            . self::COOKIE . '="+encodeURIComponent(lang)+"; max-age=' . (int) YEAR_IN_SECONDS
+            . '; path=' . esc_js($path) . '; SameSite=Lax"'
+            . '+(location.protocol==="https:"?"; Secure":"");}'
+            . 'document.addEventListener("click",function(e){'
+            . 'var a=e.target.closest("[data-muse-translates-lang]");if(!a)return;'
+            . 'remember(a.getAttribute("data-muse-translates-lang"));'
+            . 'if(a.classList.contains("muse-translates-suggest-close")){'
+            . 'var b=a.closest(".muse-translates-suggest");if(b)b.remove();}});})();</script>';
     }
 
     public static function inject_switcher()
@@ -368,6 +704,7 @@ final class Muse_Translates
             return;
         }
         echo self::switcher_html(); // phpcs:ignore -- 自前で組み立てた安全な文字列
+        self::inject_suggest_banner();
     }
 
     public static function styles()
@@ -382,6 +719,8 @@ final class Muse_Translates
             . '.muse-translates-switcher a{text-decoration:none;opacity:.75}'
             . '.muse-translates-switcher a:hover{opacity:1;text-decoration:underline}'
             . '.muse-translates-switcher a.is-current{opacity:1;font-weight:700;text-decoration:underline}'
+            . '.muse-translates-suggest{display:flex;gap:10px;align-items:center;justify-content:center;flex-wrap:wrap;padding:8px 16px;font-size:.92rem;background:#fff8ec;border-bottom:1px solid #e3d5c2}'
+            . '.muse-translates-suggest-close{background:none;border:0;font-size:1.1rem;cursor:pointer;line-height:1}'
             . '.muse-translates-not-yet{border:1px solid #e3d5c2;background:#fffdf8;border-radius:10px;'
             . 'padding:12px 16px;margin:0 0 1.2em;font-size:.95rem}';
         wp_register_style('muse-translates', false);
@@ -425,7 +764,7 @@ final class Muse_Translates
         }
         $lang = self::current_lang();
         if ($lang === 'ja') {
-            return $content;
+            return self::localize_content_links($content);
         }
         // ブロックテーマでは本文の描画時点で in_the_loop() が偽になるため、
         // 判定には使わない。記事一覧では今描いている記事（全体の記事）を、
@@ -440,11 +779,11 @@ final class Muse_Translates
         }
         $t = self::translation($id, $lang);
         if ($t && !empty($t['content'])) {
-            return apply_filters('muse_translates_content', wpautop($t['content']), $id, $lang);
+            return self::localize_content_links(apply_filters('muse_translates_content', wpautop($t['content']), $id, $lang));
         }
         if (is_singular()) {
             $ui = self::ui_strings($lang);
-            return '<p class="muse-translates-not-yet">' . esc_html($ui['not_yet']) . '</p>' . $content;
+            return '<p class="muse-translates-not-yet">' . esc_html($ui['not_yet']) . '</p>' . self::localize_content_links($content);
         }
         return $content;
     }
@@ -484,7 +823,7 @@ final class Muse_Translates
             if (empty($t['content'])) {
                 return $block_content;
             }
-            $inner = apply_filters('muse_translates_content', wpautop($t['content']), $id, $lang);
+            $inner = self::localize_content_links(apply_filters('muse_translates_content', wpautop($t['content']), $id, $lang));
         } else {
             $inner = !empty($t['excerpt'])
                 ? esc_html($t['excerpt'])
@@ -865,7 +1204,7 @@ final class Muse_Translates
                                     </option>
                                 <?php endforeach; ?>
                             </select>
-                            <p class="description">原文の言葉です。読む人が選んだ言葉は覚えられ、次に来てもその言葉で出ます。まだ選んでいない人には、ブラウザの言語の希望に合う言葉で出ます。合う言葉が無いときは、この既定の言葉で出ます。</p>
+                            <p class="description">原文の言葉です。言葉ごとにアドレスが分かれます（例：/ja/…、/en/…。日本語も接頭辞を付けます）。接頭辞の無いアドレスは、覚えた言葉かこの既定の言葉の版へ寄せます。ブラウザの言語の希望と違う版を開いた人には、小さな案内でその言葉の版を勧めます（強制的に寄せません）。</p>
                         </td>
                     </tr>
                     <tr>
@@ -933,7 +1272,19 @@ register_activation_hook(__FILE__, function () {
     }
 });
 
-add_action('init', ['Muse_Translates', 'remember_lang']);
+add_filter('do_parse_request', ['Muse_Translates', 'parse_lang_prefix'], 1, 3);
+add_action('template_redirect', ['Muse_Translates', 'redirect_to_lang_url'], 1);
+add_filter('redirect_canonical', ['Muse_Translates', 'filter_redirect_canonical'], 10, 2);
+add_action('init', function () { remove_action('wp_head', 'rel_canonical'); });
+add_action('wp_head', ['Muse_Translates', 'head_links'], 1);
+add_action('wp_footer', ['Muse_Translates', 'footer_script']);
+foreach (['home_url', 'post_link', 'page_link', 'post_type_link', 'term_link',
+          'author_link', 'day_link', 'month_link', 'year_link', 'get_pagenum_link'] as $muse_translates_link_filter) {
+    add_filter($muse_translates_link_filter, ['Muse_Translates', 'filter_link']);
+}
+add_filter('wp_nav_menu_objects', ['Muse_Translates', 'filter_menu_objects']);
+add_filter('wp_sitemaps_posts_url_list', ['Muse_Translates', 'expand_sitemap_urls']);
+add_filter('wp_sitemaps_taxonomies_url_list', ['Muse_Translates', 'expand_sitemap_urls']);
 add_action('wp_enqueue_scripts', ['Muse_Translates', 'styles']);
 add_action('wp_body_open', ['Muse_Translates', 'inject_switcher']);
 add_action('rest_api_init', ['Muse_Translates', 'register_routes']);
