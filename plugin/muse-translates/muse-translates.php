@@ -2,7 +2,7 @@
 /**
  * Plugin Name: Muse Translates
  * Description: 機械翻訳ではなく、持ち主の Muse が流暢に翻訳した記事を九つの言葉（日本語、英語、フランス語、簡体字、繁体字、韓国語、スペイン語、イタリア語、ドイツ語）で読めるようにする小さなプラグイン。翻訳は記事ごとに持ち、読む人は言葉を選んで読む。
- * Version: 1.1.2
+ * Version: 1.1.3
  * Author: moonstone
  * License: MIT
  * Text Domain: muse-translates
@@ -14,7 +14,7 @@ if (!defined('ABSPATH')) {
 
 final class Muse_Translates
 {
-    const VERSION = '1.1.2';
+    const VERSION = '1.1.3';
     const META_KEY = '_muse_translates';
     const COOKIE = 'muse_translates_lang';
     const OPTION_SECRET = 'muse_translates_secret';
@@ -579,21 +579,50 @@ final class Muse_Translates
         if (is_admin() || (defined('REST_REQUEST') && REST_REQUEST)) {
             return;
         }
-        $found = self::sitemap_request(self::$request_rest ?? '/');
+        $rest = self::$request_rest;
+        if ($rest === null) {
+            $path = (string) parse_url((string) wp_unslash($_SERVER['REQUEST_URI'] ?? '/'), PHP_URL_PATH);
+            $home_path = self::home_path();
+            $rest = $home_path !== '' && strpos($path, $home_path) === 0
+                ? substr($path, strlen($home_path)) : $path;
+        }
+        $found = self::sitemap_request($rest ?: '/');
         if ($found === null) {
             return;
         }
-        if (!function_exists('wp_sitemaps_get_server')) {
-            return;
+        // 本体のサイトマップ生成は、置き場所や他の追加の具合で
+        // 出てこないことがある（実物で 404 になった）。プラグイン
+        // 自身で出す形にして、必ず出るようにする。
+        $urls = [];
+        $home = rtrim((string) get_option('home', ''), '/') . '/';
+        foreach (array_keys(self::languages()) as $code) {
+            $urls[] = self::localize_url($home, $code);
         }
-        global $wp_query;
-        if (isset($wp_query) && is_object($wp_query)) {
-            foreach ($found as $key => $value) {
-                $wp_query->set($key, $value);
+        $posts = get_posts([
+            'post_type' => ['post', 'page'],
+            'post_status' => 'publish',
+            'posts_per_page' => -1,
+            'orderby' => 'modified',
+            'order' => 'DESC',
+        ]);
+        foreach ($posts as $post) {
+            $link = get_permalink($post);
+            if (!$link) {
+                continue;
             }
-            $wp_query->is_404 = false;
+            foreach (array_keys(self::languages()) as $code) {
+                $urls[] = self::localize_url($link, $code);
+            }
         }
-        wp_sitemaps_get_server()->render_sitemaps();
+        status_header(200);
+        header('Content-Type: application/xml; charset=UTF-8');
+        echo '<?xml version="1.0" encoding="UTF-8"?>' . "\n";
+        echo '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">' . "\n";
+        foreach (array_unique($urls) as $url) {
+            echo '<url><loc>' . esc_url($url) . '</loc></url>' . "\n";
+        }
+        echo '</urlset>' . "\n";
+        exit;
     }
 
     /** robots.txt にサイトマップの場所を伝える。 */
