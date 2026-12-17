@@ -1,8 +1,8 @@
 <?php
 /**
  * Plugin Name: Muse Translates
- * Description: 機械翻訳ではなく、持ち主の Muse が流暢に翻訳した記事を九つの言葉で読めるようにする小さなプラグイン。翻訳は記事ごとに持ち、読む人は言葉を選んで読む。
- * Version: 1.0.0
+ * Description: 機械翻訳ではなく、持ち主の Muse が流暢に翻訳した記事を九つの言葉（日本語、英語、フランス語、簡体字、繁体字、韓国語、スペイン語、イタリア語、ドイツ語）で読めるようにする小さなプラグイン。翻訳は記事ごとに持ち、読む人は言葉を選んで読む。
+ * Version: 1.0.1
  * Author: moonstone
  * License: MIT
  * Text Domain: muse-translates
@@ -14,7 +14,7 @@ if (!defined('ABSPATH')) {
 
 final class Muse_Translates
 {
-    const VERSION = '1.0.0';
+    const VERSION = '1.0.1';
     const META_KEY = '_muse_translates';
     const COOKIE = 'muse_translates_lang';
     const OPTION_SECRET = 'muse_translates_secret';
@@ -27,8 +27,8 @@ final class Muse_Translates
             'ja'    => ['name' => '日本語',        'html' => 'ja'],
             'en'    => ['name' => 'English',       'html' => 'en'],
             'fr'    => ['name' => 'Français',      'html' => 'fr'],
-            'zh-cn' => ['name' => '简体中文',       'html' => 'zh-CN'],
-            'zh-tw' => ['name' => '繁體中文',       'html' => 'zh-TW'],
+            'zh-cn' => ['name' => '简体',       'html' => 'zh-CN'],
+            'zh-tw' => ['name' => '繁體',       'html' => 'zh-TW'],
             'ko'    => ['name' => '한국어',         'html' => 'ko'],
             'es'    => ['name' => 'Español',       'html' => 'es'],
             'it'    => ['name' => 'Italiano',      'html' => 'it'],
@@ -387,7 +387,7 @@ final class Muse_Translates
         ?>
         <div class="wrap">
             <h1>Muse Translates</h1>
-            <p>機械翻訳ではなく、あなたの Muse が翻訳した記事を九つの言葉で読めるようにするプラグインです。版 <?php echo esc_html(self::VERSION); ?></p>
+            <p>機械翻訳ではなく、あなたの Muse が翻訳した記事を九つの言葉（日本語、英語、フランス語、簡体字、繁体字、韓国語、スペイン語、イタリア語、ドイツ語）で読めるようにするプラグインです。版 <?php echo esc_html(self::VERSION); ?></p>
             <form method="post">
                 <?php wp_nonce_field('muse_translates_settings'); ?>
                 <table class="form-table">
