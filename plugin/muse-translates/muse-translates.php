@@ -2,7 +2,7 @@
 /**
  * Plugin Name: Muse Translates
  * Description: 機械翻訳ではなく、持ち主の Muse が流暢に翻訳した記事を九つの言葉（日本語、英語、フランス語、簡体字、繁体字、韓国語、スペイン語、イタリア語、ドイツ語）で読めるようにする小さなプラグイン。翻訳は記事ごとに持ち、読む人は言葉を選んで読む。
- * Version: 1.0.8
+ * Version: 1.0.9
  * Author: moonstone
  * License: MIT
  * Text Domain: muse-translates
@@ -14,7 +14,7 @@ if (!defined('ABSPATH')) {
 
 final class Muse_Translates
 {
-    const VERSION = '1.0.8';
+    const VERSION = '1.0.9';
     const META_KEY = '_muse_translates';
     const COOKIE = 'muse_translates_lang';
     const OPTION_SECRET = 'muse_translates_secret';
@@ -57,7 +57,7 @@ final class Muse_Translates
 
     public static function settings()
     {
-        $defaults = ['default_lang' => 'ja', 'auto_switcher' => 1];
+        $defaults = ['default_lang' => 'ja', 'auto_switcher' => 1, 'archive_heading_original' => '', 'archive_heading' => '', 'hide_footer_nav' => 0];
         $saved = get_option(self::OPTION_SETTINGS, []);
         return array_merge($defaults, is_array($saved) ? $saved : []);
     }
@@ -341,7 +341,12 @@ final class Muse_Translates
 
     public static function styles()
     {
-        $css = '.muse-translates-switcher{display:flex;flex-wrap:wrap;gap:4px 14px;justify-content:center;'
+        $css = '';
+        if (!empty(self::settings()['hide_footer_nav'])) {
+            // テーマ初期の案内（フッターの案内一覧）を出さない。設定で選んだときだけ。
+            $css .= 'footer .wp-block-navigation{display:none!important;}';
+        }
+        $css .= '.muse-translates-switcher{display:flex;flex-wrap:wrap;gap:4px 14px;justify-content:center;'
             . 'padding:10px 16px;font-size:.92rem;line-height:1.6}'
             . '.muse-translates-switcher a{text-decoration:none;opacity:.75}'
             . '.muse-translates-switcher a:hover{opacity:1;text-decoration:underline}'
@@ -420,6 +425,9 @@ final class Muse_Translates
             return $block_content;
         }
         $name = $block['blockName'] ?? '';
+        if ($name === 'core/heading') {
+            return self::filter_archive_heading($block_content);
+        }
         if ($name !== 'core/post-content' && $name !== 'core/post-excerpt') {
             return $block_content;
         }
@@ -460,6 +468,47 @@ final class Muse_Translates
             return $inner;
         }
         return substr($block_content, 0, $pos + 1) . $inner . substr($block_content, $end);
+    }
+
+    /**
+     * 記事一覧の見出しを、設定で指定した言葉に差し替える。
+     * 画面全体から文字列を探す形は使わない。対象は、記事一覧（表紙と
+     * 一覧の画面）で最初に出る見出しブロックのうち、中身が設定の
+     * 「元の見出し」とちょうど同じものだけ。記事本文の中の見出しは
+     * 一覧の見出しより後に出るため、最初の一回だけ替える。
+     * 差し替えた言葉は名前付きの置き場（archive-heading）で翻訳を持つ。
+     */
+    public static function filter_archive_heading($block_content)
+    {
+        static $done = false;
+        if ($done || is_admin() || (!is_home() && !is_archive())) {
+            return $block_content;
+        }
+        $settings = self::settings();
+        $original = trim((string) ($settings['archive_heading_original'] ?? ''));
+        $replacement = trim((string) ($settings['archive_heading'] ?? ''));
+        if ($original === '' || $replacement === '') {
+            return $block_content;
+        }
+        $text = trim(wp_strip_all_tags($block_content));
+        if ($text !== $original) {
+            return $block_content;
+        }
+        $done = true;
+        $heading = self::string('archive-heading', $replacement);
+        if ($heading === $replacement && self::current_lang() !== self::settings()['default_lang']) {
+            // 以前の名前（journal-heading）で登録された翻訳があれば、そちらを使う。
+            $legacy = self::string('journal-heading', $replacement);
+            if ($legacy !== $replacement) {
+                $heading = $legacy;
+            }
+        }
+        $pos = strpos($block_content, '>');
+        $end = strrpos($block_content, '</');
+        if ($pos === false || $end === false || $end <= $pos) {
+            return $block_content;
+        }
+        return substr($block_content, 0, $pos + 1) . esc_html($heading) . substr($block_content, $end);
     }
 
     public static function filter_excerpt($excerpt, $post = null)
@@ -539,6 +588,16 @@ final class Muse_Translates
         register_rest_route('muse-translates/v1', '/strings/(?P<name>[a-z0-9_-]+)/translations/(?P<lang>[a-z-]+)', [
             'methods'  => 'POST',
             'callback' => [__CLASS__, 'rest_string_save'],
+            'permission_callback' => [__CLASS__, 'check_secret'],
+        ]);
+        register_rest_route('muse-translates/v1', '/settings', [
+            'methods'  => 'GET',
+            'callback' => [__CLASS__, 'rest_settings'],
+            'permission_callback' => [__CLASS__, 'check_secret'],
+        ]);
+        register_rest_route('muse-translates/v1', '/settings', [
+            'methods'  => 'POST',
+            'callback' => [__CLASS__, 'rest_settings_save'],
             'permission_callback' => [__CLASS__, 'check_secret'],
         ]);
         register_rest_route('muse-translates/v1', '/posts/(?P<id>\d+)/source', [
@@ -697,6 +756,36 @@ final class Muse_Translates
         return ['name' => $name, 'lang' => $lang, 'updated' => $saved['updated']];
     }
 
+    /** 設定を読む受け口。Muse が設置のときに確かめる。 */
+    public static function rest_settings($request)
+    {
+        return ['settings' => self::settings()];
+    }
+
+    /**
+     * 設定を変える受け口。見出しの差し替えと、フッターの案内を
+     * 出さないかどうかを、Muse がプラグインだけで設定できる。
+     * 送れるのは決まった項目だけ。合鍵が要る。
+     */
+    public static function rest_settings_save($request)
+    {
+        $settings = self::settings();
+        if ($request->get_param('archive_heading_original') !== null) {
+            $settings['archive_heading_original'] = sanitize_text_field((string) $request->get_param('archive_heading_original'));
+        }
+        if ($request->get_param('archive_heading') !== null) {
+            $settings['archive_heading'] = sanitize_text_field((string) $request->get_param('archive_heading'));
+        }
+        if ($request->get_param('hide_footer_nav') !== null) {
+            $settings['hide_footer_nav'] = $request->get_param('hide_footer_nav') ? 1 : 0;
+        }
+        if ($request->get_param('auto_switcher') !== null) {
+            $settings['auto_switcher'] = $request->get_param('auto_switcher') ? 1 : 0;
+        }
+        update_option(self::OPTION_SETTINGS, $settings);
+        return ['settings' => self::settings()];
+    }
+
     /* ---------- 管理画面 ---------- */
 
     public static function admin_menu()
@@ -717,6 +806,9 @@ final class Muse_Translates
             update_option(self::OPTION_SETTINGS, [
                 'default_lang'  => $default,
                 'auto_switcher' => isset($_POST['auto_switcher']) ? 1 : 0,
+                'archive_heading_original' => sanitize_text_field(wp_unslash($_POST['archive_heading_original'] ?? '')),
+                'archive_heading' => sanitize_text_field(wp_unslash($_POST['archive_heading'] ?? '')),
+                'hide_footer_nav' => isset($_POST['hide_footer_nav']) ? 1 : 0,
             ]);
             echo '<div class="notice notice-success"><p>保存しました。</p></div>';
         }
@@ -751,6 +843,22 @@ final class Muse_Translates
                             <label><input type="checkbox" name="auto_switcher" value="1" <?php checked($settings['auto_switcher'], 1); ?>>
                             画面の上部に自動で出す</label>
                             <p class="description">出さない場合は、置きたい場所に <code>[muse_translates_switcher]</code> と書いてください。</p>
+                        </td>
+                    </tr>
+                    <tr>
+                        <th scope="row">記事一覧の見出し</th>
+                        <td>
+                            <label>元の見出し <input type="text" name="archive_heading_original" value="<?php echo esc_attr($settings['archive_heading_original'] ?? ''); ?>" placeholder="ブログ"></label>
+                            <label>置き換える言葉 <input type="text" name="archive_heading" value="<?php echo esc_attr($settings['archive_heading'] ?? ''); ?>" placeholder="制作日記"></label>
+                            <p class="description">テーマが記事一覧に出す見出し（例：「ブログ」）を、自分の言葉（例：「制作日記」）に差し替えます。対象は記事一覧で最初に出る、その言葉ちょうどの見出しだけです。記事本文の中の同じ言葉は替わりません。置き換えた言葉の翻訳は、Muse が受け口から登録します。空欄なら差し替えません。</p>
+                        </td>
+                    </tr>
+                    <tr>
+                        <th scope="row">フッターの案内</th>
+                        <td>
+                            <label><input type="checkbox" name="hide_footer_nav" value="1" <?php checked($settings['hide_footer_nav'] ?? 0, 1); ?>>
+                            テーマ初期の案内（フッターの案内一覧）を出さない</label>
+                            <p class="description">テーマが最初から用意している、フッターの案内一覧を隠します。</p>
                         </td>
                     </tr>
                     <tr>
