@@ -2,7 +2,7 @@
 /**
  * Plugin Name: Muse Translates
  * Description: 機械翻訳ではなく、持ち主の Muse が流暢に翻訳した記事を九つの言葉（日本語、英語、フランス語、簡体字、繁体字、韓国語、スペイン語、イタリア語、ドイツ語）で読めるようにする小さなプラグイン。翻訳は記事ごとに持ち、読む人は言葉を選んで読む。
- * Version: 1.0.9
+ * Version: 1.0.10
  * Author: moonstone
  * License: MIT
  * Text Domain: muse-translates
@@ -14,7 +14,7 @@ if (!defined('ABSPATH')) {
 
 final class Muse_Translates
 {
-    const VERSION = '1.0.9';
+    const VERSION = '1.0.10';
     const META_KEY = '_muse_translates';
     const COOKIE = 'muse_translates_lang';
     const OPTION_SECRET = 'muse_translates_secret';
@@ -203,21 +203,52 @@ final class Muse_Translates
         return $all[$lang];
     }
 
-    /** サイトの題名と説明文を、今の言葉の翻訳に差し替える。 */
-    public static function filter_bloginfo($output, $show)
+    /**
+     * サイトの題名と説明文の、今の言葉の翻訳を返す。翻訳が無ければ原文。
+     * 管理画面と受け口（REST）では原文のまま返す。受け口から原文を読む
+     * 作業や、管理画面での設定の保存を、翻訳で邪魔しないため。
+     */
+    private static function translated_site_value($key, $original)
     {
-        if (is_admin() || ($show !== 'name' && $show !== 'description')) {
-            return $output;
+        if (is_admin() || (defined('REST_REQUEST') && REST_REQUEST)
+            || (function_exists('wp_doing_cron') && wp_doing_cron())) {
+            return $original;
         }
         $lang = self::current_lang();
         if ($lang === self::settings()['default_lang']) {
-            return $output;
+            return $original;
         }
         $all = self::site_translations();
-        if (!empty($all[$lang][$show])) {
-            return $all[$lang][$show];
+        if (!empty($all[$lang][$key])) {
+            return $all[$lang][$key];
         }
-        return $output;
+        return $original;
+    }
+
+    /** サイトの題名と説明文を、今の言葉の翻訳に差し替える。 */
+    public static function filter_bloginfo($output, $show)
+    {
+        if ($show !== 'name' && $show !== 'description') {
+            return $output;
+        }
+        return self::translated_site_value($show, $output);
+    }
+
+    /**
+     * テーマのサイト題名・説明文ブロックは、翻訳の差し替え口
+     * （bloginfo の絞り込み）を通らない読み方で原文を取るため、
+     * 画面の上部や下部では原文のまま出てしまう。保存先の読み取り
+     * そのものに翻訳を差し込み、どの読み方でも今の言葉で出るようにする。
+     * 保存されている原文は書き換えない。
+     */
+    public static function filter_option_blogname($value)
+    {
+        return self::translated_site_value('name', $value);
+    }
+
+    public static function filter_option_blogdescription($value)
+    {
+        return self::translated_site_value('description', $value);
     }
 
     /** ブラウザのタブの題名でも、サイト名の部分を翻訳に替える。 */
@@ -916,4 +947,6 @@ add_filter('render_block', ['Muse_Translates', 'render_block'], 10, 3);
 add_shortcode('muse_translates_switcher', ['Muse_Translates', 'switcher_html']);
 add_shortcode('muse_translates_string', ['Muse_Translates', 'string_shortcode']);
 add_filter('bloginfo', ['Muse_Translates', 'filter_bloginfo'], 10, 2);
+add_filter('option_blogname', ['Muse_Translates', 'filter_option_blogname']);
+add_filter('option_blogdescription', ['Muse_Translates', 'filter_option_blogdescription']);
 add_filter('document_title_parts', ['Muse_Translates', 'filter_document_title_parts']);
