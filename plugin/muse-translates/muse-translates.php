@@ -2,7 +2,7 @@
 /**
  * Plugin Name: Muse Translates
  * Description: 機械翻訳ではなく、持ち主の Muse が流暢に翻訳した記事を九つの言葉（日本語、英語、フランス語、簡体字、繁体字、韓国語、スペイン語、イタリア語、ドイツ語）で読めるようにする小さなプラグイン。翻訳は記事ごとに持ち、読む人は言葉を選んで読む。
- * Version: 1.1.1
+ * Version: 1.1.2
  * Author: moonstone
  * License: MIT
  * Text Domain: muse-translates
@@ -14,7 +14,7 @@ if (!defined('ABSPATH')) {
 
 final class Muse_Translates
 {
-    const VERSION = '1.1.1';
+    const VERSION = '1.1.2';
     const META_KEY = '_muse_translates';
     const COOKIE = 'muse_translates_lang';
     const OPTION_SECRET = 'muse_translates_secret';
@@ -221,7 +221,11 @@ final class Muse_Translates
             return $rules;
         }
         $pattern = self::lang_pattern();
-        $prefixed = ['^' . $pattern . '/?$' => 'index.php?muse_lang=$matches[1]'];
+        // サイトマップの規則は、生成の順番や作り直しの時期に左右されず
+        // 必ず入るよう、ここで明示する。無いと wp-sitemap.xml が
+        // 記事の規則に拾われて 404 になる。
+        $prefixed = self::sitemap_rules()
+            + ['^' . $pattern . '/?$' => 'index.php?muse_lang=$matches[1]'];
         foreach ($rules as $regex => $query) {
             if (preg_match('#^\^?(wp-json|wp-sitemap|robots\\\.txt|feed|comments/feed|wp-admin|wp-login|xmlrpc)#', $regex)) {
                 continue;
@@ -399,7 +403,8 @@ final class Muse_Translates
         if ($method !== 'GET' && $method !== 'HEAD') {
             return;
         }
-        if (self::is_excluded_rest(self::$request_rest ?? '/')) {
+        if (self::is_excluded_rest(self::$request_rest ?? '/')
+            || self::sitemap_request(self::$request_rest ?? '/') !== null) {
             return;
         }
         if (isset($_GET['lang'])) {
@@ -487,6 +492,8 @@ final class Muse_Translates
         $default = self::settings()['default_lang'];
         echo '<link rel="alternate" hreflang="x-default" href="'
             . esc_url(self::current_url_for($default)) . '" />' . "\n";
+        echo '<link rel="sitemap" type="application/xml" href="'
+            . esc_url(rtrim((string) get_option('home', ''), '/') . '/wp-sitemap.xml') . '" />' . "\n";
     }
 
     /** サイトマップに、言葉ごとのアドレスをすべて載せる。 */
@@ -505,6 +512,102 @@ final class Muse_Translates
             }
         }
         return $out;
+    }
+
+    /** サイトマップの振り分け規則（WordPress 本体と同じ形）。 */
+    private static function sitemap_rules()
+    {
+        return [
+            '^wp-sitemap\.xml$' => 'index.php?sitemap=index',
+            '^wp-sitemap\.xsl$' => 'index.php?sitemap-stylesheet=sitemap',
+            '^wp-sitemap-index\.xsl$' => 'index.php?sitemap-stylesheet=index',
+            '^wp-sitemap-([a-z]+?)-([a-z\d_-]+?)-(\d+?)\.xml$'
+                => 'index.php?sitemap=$matches[1]&sitemap-subtype=$matches[2]&paged=$matches[3]',
+            '^wp-sitemap-([a-z]+?)-(\d+?)\.xml$'
+                => 'index.php?sitemap=$matches[1]&paged=$matches[2]',
+            // 拡張子の付いたアドレスをサーバーが静的なものとして
+            // 止めてしまう置き場所でも届くよう、拡張子なしの入口も持つ。
+            '^sitemap/?$' => 'index.php?sitemap=index',
+        ];
+    }
+
+    /** サイトマップの規則と問い合わせの印を、毎回明示して登録する。 */
+    public static function register_sitemap_rewrites()
+    {
+        foreach (['sitemap', 'sitemap-subtype', 'sitemap-stylesheet'] as $tag) {
+            add_rewrite_tag('%' . $tag . '%', '([^?]+)');
+        }
+        foreach (self::sitemap_rules() as $regex => $query) {
+            add_rewrite_rule($regex, $query, 'top');
+        }
+    }
+
+    /**
+     * 今のアドレスがサイトマップのものなら、種類を読み取る。
+     * 振り分け規則が古いまま残っていて問い合わせの印が付いていない
+     * ときでも、アドレスそのものから判断できるようにする。
+     */
+    private static function sitemap_request($rest)
+    {
+        $rest = '/' . trim((string) $rest, '/');
+        if ($rest === '/wp-sitemap.xml' || $rest === '/sitemap') {
+            return ['sitemap' => 'index'];
+        }
+        if ($rest === '/wp-sitemap.xsl') {
+            return ['sitemap-stylesheet' => 'sitemap'];
+        }
+        if ($rest === '/wp-sitemap-index.xsl') {
+            return ['sitemap-stylesheet' => 'index'];
+        }
+        if (preg_match('#^/wp-sitemap-([a-z]+?)-([a-z\d_-]+?)-(\d+?)\.xml$#', $rest, $m)) {
+            return ['sitemap' => $m[1], 'sitemap-subtype' => $m[2], 'paged' => (int) $m[3]];
+        }
+        if (preg_match('#^/wp-sitemap-([a-z]+?)-(\d+?)\.xml$#', $rest, $m)) {
+            return ['sitemap' => $m[1], 'paged' => (int) $m[2]];
+        }
+        return null;
+    }
+
+    /**
+     * サイトマップを出す。振り分け規則が古くて問い合わせの印が
+     * 付いていないときは、アドレスから読み取って印を付け直し、
+     * WordPress 本体のサイトマップ生成に渡す。中身のアドレスは
+     * expand_sitemap_urls で言葉ごとに広げられる。
+     */
+    public static function serve_sitemap()
+    {
+        if (is_admin() || (defined('REST_REQUEST') && REST_REQUEST)) {
+            return;
+        }
+        $found = self::sitemap_request(self::$request_rest ?? '/');
+        if ($found === null) {
+            return;
+        }
+        if (!function_exists('wp_sitemaps_get_server')) {
+            return;
+        }
+        global $wp_query;
+        if (isset($wp_query) && is_object($wp_query)) {
+            foreach ($found as $key => $value) {
+                $wp_query->set($key, $value);
+            }
+            $wp_query->is_404 = false;
+        }
+        wp_sitemaps_get_server()->render_sitemaps();
+    }
+
+    /** robots.txt にサイトマップの場所を伝える。 */
+    public static function robots_txt($output, $public)
+    {
+        if (!$public) {
+            return $output;
+        }
+        $home = rtrim((string) get_option('home', ''), '/');
+        $line = 'Sitemap: ' . $home . '/wp-sitemap.xml';
+        if (strpos((string) $output, $line) === false) {
+            $output = rtrim((string) $output) . "\n" . $line . "\n";
+        }
+        return $output;
     }
 
     public static function translations($post_id)
@@ -617,21 +720,51 @@ final class Muse_Translates
         return self::translated_site_value('description', $value);
     }
 
-    /** ブラウザのタブの題名でも、サイト名の部分を翻訳に替える。 */
+    /** ブラウザのタブの題名でも、記事の題名とサイト名を翻訳に替える。 */
     public static function filter_document_title_parts($parts)
     {
-        if (is_admin() || empty($parts['site'])) {
+        if (is_admin()) {
             return $parts;
         }
         $lang = self::current_lang();
         if ($lang === self::settings()['default_lang']) {
             return $parts;
         }
-        $all = self::site_translations();
-        if (!empty($all[$lang]['name'])) {
-            $parts['site'] = $all[$lang]['name'];
+        if (!empty($parts['title']) && is_singular()) {
+            $id = (int) get_queried_object_id();
+            $t = $id ? self::translation($id, $lang) : null;
+            if ($t && !empty($t['title'])) {
+                $parts['title'] = $t['title'];
+            }
+        }
+        if (!empty($parts['site'])) {
+            $all = self::site_translations();
+            if (!empty($all[$lang]['name'])) {
+                $parts['site'] = $all[$lang]['name'];
+            }
         }
         return $parts;
+    }
+
+    /**
+     * 記事単体の題名。タブの題名は the_title の絞り込みを通らず
+     * single_post_title から作られるため、こちらでも翻訳に替える。
+     */
+    public static function filter_single_post_title($title, $post = null)
+    {
+        if (is_admin()) {
+            return $title;
+        }
+        $lang = self::current_lang();
+        if ($lang === self::settings()['default_lang']) {
+            return $title;
+        }
+        $id = self::post_id_of($post);
+        if (!$id) {
+            $id = (int) get_queried_object_id();
+        }
+        $t = $id ? self::translation($id, $lang) : null;
+        return ($t && !empty($t['title'])) ? $t['title'] : $title;
     }
 
     public static function strings()
@@ -816,10 +949,13 @@ final class Muse_Translates
             return $title;
         }
         $lang = self::current_lang();
-        if ($lang === 'ja') {
+        if ($lang === self::settings()['default_lang']) {
             return $title;
         }
         $id = self::post_id_of($post_id);
+        if (!$id && is_singular()) {
+            $id = (int) get_queried_object_id();
+        }
         if (!$id) {
             return $title;
         }
@@ -868,6 +1004,9 @@ final class Muse_Translates
         if ($name === 'core/heading') {
             return self::filter_archive_heading($block_content);
         }
+        if ($name === 'core/post-title') {
+            return self::filter_post_title_block($block_content, $instance);
+        }
         if ($name !== 'core/post-content' && $name !== 'core/post-excerpt') {
             return $block_content;
         }
@@ -908,6 +1047,59 @@ final class Muse_Translates
             return $inner;
         }
         return substr($block_content, 0, $pos + 1) . $inner . substr($block_content, $end);
+    }
+
+    /**
+     * 記事の題名ブロックを翻訳に替える。ブロックテーマの記事単体では、
+     * 題名ブロックが全体の記事ではなくブロックの文脈で描かれるため、
+     * the_title の絞り込みだけでは原文のまま出ることがある。一覧では
+     * 替わって単体では替わらない、という食い違いをここで無くす。
+     * 対象は題名ブロックの中身だけ。リンクの形は保つ。
+     */
+    public static function filter_post_title_block($block_content, $instance = null)
+    {
+        $lang = self::current_lang();
+        if ($lang === self::settings()['default_lang']) {
+            return $block_content;
+        }
+        $id = 0;
+        if ($instance && isset($instance->context['postId'])) {
+            $id = (int) $instance->context['postId'];
+        }
+        if (!$id) {
+            $id = self::post_id_of(0);
+        }
+        if (!$id && is_singular()) {
+            $id = (int) get_queried_object_id();
+        }
+        if (!$id) {
+            return $block_content;
+        }
+        $t = self::translation($id, $lang);
+        if (!$t || empty($t['title'])) {
+            return $block_content;
+        }
+        $translated = esc_html($t['title']);
+        $post = get_post($id);
+        $original = $post ? (string) $post->post_title : '';
+        if ($original !== '') {
+            foreach (array_unique([$original, esc_html($original)]) as $needle) {
+                if (strpos($block_content, $needle) !== false) {
+                    return str_replace($needle, $translated, $block_content);
+                }
+            }
+        }
+        // 原文がそのまま見つからないときは、見出しの中の文字だけを替える。
+        if (preg_match('#^(<[^>]+>)(.*)(</[^>]+>)$#s', trim($block_content), $m)) {
+            $inner = $m[2];
+            if (preg_match('#^(<a\b[^>]*>)(.*)(</a>)$#s', trim($inner), $a)) {
+                $inner = $a[1] . $translated . $a[3];
+            } else {
+                $inner = $translated;
+            }
+            return $m[1] . $inner . $m[3];
+        }
+        return $block_content;
     }
 
     /**
@@ -1348,7 +1540,9 @@ add_filter('do_parse_request', ['Muse_Translates', 'parse_lang_prefix'], 1, 3);
 add_filter('rewrite_rules_array', ['Muse_Translates', 'rewrite_rules']);
 add_filter('query_vars', ['Muse_Translates', 'query_vars']);
 add_filter('request', ['Muse_Translates', 'filter_request']);
-add_action('init', ['Muse_Translates', 'maybe_flush_rules'], 20);
+add_action('init', ['Muse_Translates', 'register_sitemap_rewrites'], 5);
+add_action('init', ['Muse_Translates', 'maybe_flush_rules'], 99);
+add_action('template_redirect', ['Muse_Translates', 'serve_sitemap'], 0);
 add_action('template_redirect', ['Muse_Translates', 'redirect_to_lang_url'], 1);
 add_filter('redirect_canonical', ['Muse_Translates', 'filter_redirect_canonical'], 10, 2);
 add_action('init', function () { remove_action('wp_head', 'rel_canonical'); });
@@ -1361,6 +1555,8 @@ foreach (['home_url', 'post_link', 'page_link', 'post_type_link', 'term_link',
 add_filter('wp_nav_menu_objects', ['Muse_Translates', 'filter_menu_objects']);
 add_filter('wp_sitemaps_posts_url_list', ['Muse_Translates', 'expand_sitemap_urls']);
 add_filter('wp_sitemaps_taxonomies_url_list', ['Muse_Translates', 'expand_sitemap_urls']);
+add_filter('wp_sitemaps_users_url_list', ['Muse_Translates', 'expand_sitemap_urls']);
+add_filter('robots_txt', ['Muse_Translates', 'robots_txt'], 20, 2);
 add_action('wp_enqueue_scripts', ['Muse_Translates', 'styles']);
 add_action('wp_body_open', ['Muse_Translates', 'inject_switcher']);
 add_action('rest_api_init', ['Muse_Translates', 'register_routes']);
@@ -1377,3 +1573,4 @@ add_filter('bloginfo', ['Muse_Translates', 'filter_bloginfo'], 10, 2);
 add_filter('option_blogname', ['Muse_Translates', 'filter_option_blogname']);
 add_filter('option_blogdescription', ['Muse_Translates', 'filter_option_blogdescription']);
 add_filter('document_title_parts', ['Muse_Translates', 'filter_document_title_parts']);
+add_filter('single_post_title', ['Muse_Translates', 'filter_single_post_title'], 10, 2);
