@@ -2,7 +2,7 @@
 /**
  * Plugin Name: Muse Translates
  * Description: 機械翻訳ではなく、持ち主の Muse が流暢に翻訳した記事を九つの言葉（日本語、英語、フランス語、簡体字、繁体字、韓国語、スペイン語、イタリア語、ドイツ語）で読めるようにする小さなプラグイン。翻訳は記事ごとに持ち、読む人は言葉を選んで読む。
- * Version: 1.0.3
+ * Version: 1.0.5
  * Author: moonstone
  * License: MIT
  * Text Domain: muse-translates
@@ -14,11 +14,13 @@ if (!defined('ABSPATH')) {
 
 final class Muse_Translates
 {
-    const VERSION = '1.0.3';
+    const VERSION = '1.0.5';
     const META_KEY = '_muse_translates';
     const COOKIE = 'muse_translates_lang';
     const OPTION_SECRET = 'muse_translates_secret';
     const OPTION_SETTINGS = 'muse_translates_settings';
+    const OPTION_SITE = 'muse_translates_site';
+    const OPTION_STRINGS = 'muse_translates_strings';
 
     /** 九つの言葉。表示名はその言葉自身の書き方。 */
     public static function languages()
@@ -60,7 +62,62 @@ final class Muse_Translates
         return array_merge($defaults, is_array($saved) ? $saved : []);
     }
 
-    /** 今読んでいる言葉。アドレスの指定、覚えた言葉、既定の順。 */
+    /**
+     * ブラウザの言語の希望（Accept-Language）から、九つの言葉に合うものを選ぶ。
+     * 希望の強さ（q の値）の順に見て、最初に合ったものを返す。合わなければ空。
+     * 簡体字と繁体字は、文字の種類の指定と地域で分ける。
+     */
+    public static function browser_lang()
+    {
+        if (empty($_SERVER['HTTP_ACCEPT_LANGUAGE'])) {
+            return '';
+        }
+        $header = sanitize_text_field(wp_unslash($_SERVER['HTTP_ACCEPT_LANGUAGE']));
+        $wishes = [];
+        foreach (explode(',', $header) as $index => $part) {
+            $pieces = array_map('trim', explode(';', trim($part)));
+            $tag = strtolower($pieces[0] ?? '');
+            if ($tag === '' || $tag === '*') {
+                continue;
+            }
+            $quality = 1.0;
+            foreach (array_slice($pieces, 1) as $piece) {
+                if (strpos($piece, 'q=') === 0) {
+                    $quality = (float) substr($piece, 2);
+                }
+            }
+            if ($quality <= 0) {
+                continue;
+            }
+            $wishes[] = ['tag' => $tag, 'quality' => $quality, 'index' => $index];
+        }
+        usort($wishes, function ($a, $b) {
+            if ($a['quality'] === $b['quality']) {
+                return $a['index'] <=> $b['index'];
+            }
+            return $a['quality'] < $b['quality'] ? 1 : -1;
+        });
+        foreach ($wishes as $wish) {
+            $tag = $wish['tag'];
+            if (strpos($tag, 'zh') === 0) {
+                if (preg_match('/(^|-)hant(-|$)/', $tag)
+                    || preg_match('/-(tw|hk|mo)(-|$)/', $tag)) {
+                    return 'zh-tw';
+                }
+                return 'zh-cn';
+            }
+            $primary = explode('-', $tag)[0];
+            if (isset(self::languages()[$primary])) {
+                return $primary;
+            }
+        }
+        return '';
+    }
+
+    /**
+     * 今読んでいる言葉。アドレスの指定、覚えた言葉、ブラウザの言語の希望、既定の順。
+     * ブラウザの希望で自動で選んだ言葉は覚えない。読む人が自分で選んだときだけ覚える。
+     */
     public static function current_lang()
     {
         $langs = self::languages();
@@ -75,6 +132,10 @@ final class Muse_Translates
             if (isset($langs[$lang])) {
                 return $lang;
             }
+        }
+        $browser = self::browser_lang();
+        if ($browser !== '') {
+            return $browser;
         }
         $default = self::settings()['default_lang'];
         return isset($langs[$default]) ? $default : 'ja';
@@ -120,6 +181,113 @@ final class Muse_Translates
             update_option(self::OPTION_SECRET, $secret, false);
         }
         return $secret;
+    }
+
+    /* ---------- サイトの題名・説明文と、名前付きの固定文言 ---------- */
+
+    public static function site_translations()
+    {
+        $data = get_option(self::OPTION_SITE, []);
+        return is_array($data) ? $data : [];
+    }
+
+    public static function save_site_translation($lang, $name, $description)
+    {
+        $all = self::site_translations();
+        $all[$lang] = [
+            'name'        => $name,
+            'description' => $description,
+            'updated'     => current_time('mysql'),
+        ];
+        update_option(self::OPTION_SITE, $all, false);
+        return $all[$lang];
+    }
+
+    /** サイトの題名と説明文を、今の言葉の翻訳に差し替える。 */
+    public static function filter_bloginfo($output, $show)
+    {
+        if (is_admin() || ($show !== 'name' && $show !== 'description')) {
+            return $output;
+        }
+        $lang = self::current_lang();
+        if ($lang === self::settings()['default_lang']) {
+            return $output;
+        }
+        $all = self::site_translations();
+        if (!empty($all[$lang][$show])) {
+            return $all[$lang][$show];
+        }
+        return $output;
+    }
+
+    /** ブラウザのタブの題名でも、サイト名の部分を翻訳に替える。 */
+    public static function filter_document_title_parts($parts)
+    {
+        if (is_admin() || empty($parts['site'])) {
+            return $parts;
+        }
+        $lang = self::current_lang();
+        if ($lang === self::settings()['default_lang']) {
+            return $parts;
+        }
+        $all = self::site_translations();
+        if (!empty($all[$lang]['name'])) {
+            $parts['site'] = $all[$lang]['name'];
+        }
+        return $parts;
+    }
+
+    public static function strings()
+    {
+        $data = get_option(self::OPTION_STRINGS, []);
+        return is_array($data) ? $data : [];
+    }
+
+    /**
+     * 名前付きの固定文言を今の言葉で出す部品。
+     * テーマや追加ファイルが固定文言を直接書く代わりにこれを呼ぶ。
+     * 原文は名前ごとに覚え、Muse が受け口から翻訳を登録する。
+     * 翻訳がまだ無い言葉では原文をそのまま出す。
+     */
+    public static function string($name, $original = '')
+    {
+        $name = sanitize_key($name);
+        if ($name === '') {
+            return $original;
+        }
+        $all = self::strings();
+        if ($original !== '' && (($all[$name]['original'] ?? '') !== $original)) {
+            $all[$name]['original'] = $original;
+            update_option(self::OPTION_STRINGS, $all, false);
+        }
+        $lang = self::current_lang();
+        if ($lang === self::settings()['default_lang']) {
+            return $original !== '' ? $original : ($all[$name]['original'] ?? '');
+        }
+        if (!empty($all[$name]['translations'][$lang]['text'])) {
+            return $all[$name]['translations'][$lang]['text'];
+        }
+        return $original !== '' ? $original : ($all[$name]['original'] ?? '');
+    }
+
+    public static function string_shortcode($atts)
+    {
+        $atts = shortcode_atts(['name' => '', 'default' => ''], $atts, 'muse_translates_string');
+        return esc_html(self::string($atts['name'], $atts['default']));
+    }
+
+    public static function save_string_translation($name, $lang, $text, $original = '')
+    {
+        $all = self::strings();
+        if ($original !== '') {
+            $all[$name]['original'] = $original;
+        }
+        $all[$name]['translations'][$lang] = [
+            'text'    => $text,
+            'updated' => current_time('mysql'),
+        ];
+        update_option(self::OPTION_STRINGS, $all, false);
+        return $all[$name]['translations'][$lang];
     }
 
     /* ---------- 読む側 ---------- */
@@ -343,6 +511,36 @@ final class Muse_Translates
             'callback' => [__CLASS__, 'rest_save'],
             'permission_callback' => [__CLASS__, 'check_secret'],
         ]);
+        register_rest_route('muse-translates/v1', '/site/source', [
+            'methods'  => 'GET',
+            'callback' => [__CLASS__, 'rest_site_source'],
+            'permission_callback' => [__CLASS__, 'check_secret'],
+        ]);
+        register_rest_route('muse-translates/v1', '/site/translations', [
+            'methods'  => 'GET',
+            'callback' => [__CLASS__, 'rest_site_status'],
+            'permission_callback' => [__CLASS__, 'check_secret'],
+        ]);
+        register_rest_route('muse-translates/v1', '/site/translations/(?P<lang>[a-z-]+)', [
+            'methods'  => 'POST',
+            'callback' => [__CLASS__, 'rest_site_save'],
+            'permission_callback' => [__CLASS__, 'check_secret'],
+        ]);
+        register_rest_route('muse-translates/v1', '/strings', [
+            'methods'  => 'GET',
+            'callback' => [__CLASS__, 'rest_strings'],
+            'permission_callback' => [__CLASS__, 'check_secret'],
+        ]);
+        register_rest_route('muse-translates/v1', '/strings/(?P<name>[a-z0-9_-]+)/source', [
+            'methods'  => 'GET',
+            'callback' => [__CLASS__, 'rest_string_source'],
+            'permission_callback' => [__CLASS__, 'check_secret'],
+        ]);
+        register_rest_route('muse-translates/v1', '/strings/(?P<name>[a-z0-9_-]+)/translations/(?P<lang>[a-z-]+)', [
+            'methods'  => 'POST',
+            'callback' => [__CLASS__, 'rest_string_save'],
+            'permission_callback' => [__CLASS__, 'check_secret'],
+        ]);
         register_rest_route('muse-translates/v1', '/posts/(?P<id>\d+)/source', [
             'methods'  => 'GET',
             'callback' => [__CLASS__, 'rest_source'],
@@ -412,6 +610,93 @@ final class Muse_Translates
         return ['post_id' => $id, 'lang' => $lang, 'updated' => $saved['updated']];
     }
 
+    public static function rest_site_source($request)
+    {
+        return [
+            'name'        => get_option('blogname', ''),
+            'description' => get_option('blogdescription', ''),
+        ];
+    }
+
+    public static function rest_site_status($request)
+    {
+        $all = self::site_translations();
+        $status = [];
+        foreach (self::languages() as $code => $info) {
+            if ($code === self::settings()['default_lang']) {
+                $status[$code] = ['original' => true];
+                continue;
+            }
+            $status[$code] = !empty($all[$code])
+                ? ['translated' => true, 'updated' => $all[$code]['updated'] ?? '']
+                : ['translated' => false];
+        }
+        return ['languages' => $status];
+    }
+
+    public static function rest_site_save($request)
+    {
+        $lang = sanitize_key($request['lang']);
+        if (!isset(self::languages()[$lang]) || $lang === self::settings()['default_lang']) {
+            return new WP_Error('bad_lang', '言葉の指定が違います。', ['status' => 400]);
+        }
+        $name = sanitize_text_field((string) $request->get_param('name'));
+        $description = sanitize_text_field((string) $request->get_param('description'));
+        if ($name === '' && $description === '') {
+            return new WP_Error('empty', '題名と説明文のどちらかが必要です。', ['status' => 400]);
+        }
+        $saved = self::save_site_translation($lang, $name, $description);
+        return ['lang' => $lang, 'updated' => $saved['updated']];
+    }
+
+    public static function rest_strings($request)
+    {
+        $out = [];
+        foreach (self::strings() as $name => $entry) {
+            $status = [];
+            foreach (self::languages() as $code => $info) {
+                if ($code === self::settings()['default_lang']) {
+                    $status[$code] = ['original' => true];
+                    continue;
+                }
+                $status[$code] = !empty($entry['translations'][$code]['text'])
+                    ? ['translated' => true, 'updated' => $entry['translations'][$code]['updated'] ?? '']
+                    : ['translated' => false];
+            }
+            $out[$name] = ['original' => $entry['original'] ?? '', 'languages' => $status];
+        }
+        return ['strings' => $out];
+    }
+
+    public static function rest_string_source($request)
+    {
+        $name = sanitize_key($request['name']);
+        $all = self::strings();
+        if (!isset($all[$name])) {
+            return new WP_Error('not_found', 'その名前の文言はまだありません。画面で一度表示されると登録されます。', ['status' => 404]);
+        }
+        return ['name' => $name, 'original' => $all[$name]['original'] ?? ''];
+    }
+
+    public static function rest_string_save($request)
+    {
+        $name = sanitize_key($request['name']);
+        $lang = sanitize_key($request['lang']);
+        if ($name === '') {
+            return new WP_Error('bad_name', '文言の名前の指定が違います。', ['status' => 400]);
+        }
+        if (!isset(self::languages()[$lang]) || $lang === self::settings()['default_lang']) {
+            return new WP_Error('bad_lang', '言葉の指定が違います。', ['status' => 400]);
+        }
+        $text = sanitize_text_field((string) $request->get_param('text'));
+        if ($text === '') {
+            return new WP_Error('empty', '翻訳した文言が必要です。', ['status' => 400]);
+        }
+        $original = sanitize_text_field((string) $request->get_param('original'));
+        $saved = self::save_string_translation($name, $lang, $text, $original);
+        return ['name' => $name, 'lang' => $lang, 'updated' => $saved['updated']];
+    }
+
     /* ---------- 管理画面 ---------- */
 
     public static function admin_menu()
@@ -457,7 +742,7 @@ final class Muse_Translates
                                     </option>
                                 <?php endforeach; ?>
                             </select>
-                            <p class="description">原文の言葉です。読む人が選んだ言葉は覚えられ、次に来てもその言葉で出ます。</p>
+                            <p class="description">原文の言葉です。読む人が選んだ言葉は覚えられ、次に来てもその言葉で出ます。まだ選んでいない人には、ブラウザの言語の希望に合う言葉で出ます。合う言葉が無いときは、この既定の言葉で出ます。</p>
                         </td>
                     </tr>
                     <tr>
@@ -521,3 +806,6 @@ add_filter('the_content', ['Muse_Translates', 'filter_content']);
 add_filter('get_the_excerpt', ['Muse_Translates', 'filter_excerpt'], 10, 2);
 add_filter('render_block', ['Muse_Translates', 'render_block'], 10, 3);
 add_shortcode('muse_translates_switcher', ['Muse_Translates', 'switcher_html']);
+add_shortcode('muse_translates_string', ['Muse_Translates', 'string_shortcode']);
+add_filter('bloginfo', ['Muse_Translates', 'filter_bloginfo'], 10, 2);
+add_filter('document_title_parts', ['Muse_Translates', 'filter_document_title_parts']);
