@@ -2,7 +2,7 @@
 /**
  * Plugin Name: Muse Translates
  * Description: 機械翻訳ではなく、持ち主の Muse が流暢に翻訳した記事を九つの言葉（日本語、英語、フランス語、簡体字、繁体字、韓国語、スペイン語、イタリア語、ドイツ語）で読めるようにする小さなプラグイン。翻訳は記事ごとに持ち、読む人は言葉を選んで読む。
- * Version: 1.1.0
+ * Version: 1.1.1
  * Author: moonstone
  * License: MIT
  * Text Domain: muse-translates
@@ -14,7 +14,7 @@ if (!defined('ABSPATH')) {
 
 final class Muse_Translates
 {
-    const VERSION = '1.1.0';
+    const VERSION = '1.1.1';
     const META_KEY = '_muse_translates';
     const COOKIE = 'muse_translates_lang';
     const OPTION_SECRET = 'muse_translates_secret';
@@ -189,12 +189,81 @@ final class Muse_Translates
                 $stripped .= '/';
             }
             self::$request_rest = $stripped;
-            $query = (string) parse_url($uri, PHP_URL_QUERY);
-            $_SERVER['REQUEST_URI'] = $home . $stripped . ($query !== '' ? '?' . $query : '');
+            // アドレスそのものは書き換えない。WordPress はサーバーが渡す
+            // 場所（PATH_INFO など）で解釈するため、REQUEST_URI だけ
+            // 書き換えても接頭辞付きのまま解釈され、404 になる。
+            // 接頭辞付きの解釈は、振り分け規則（rewrite_rules_array）の
+            // 複製で受け持つ。
         } else {
             self::$request_rest = $rest;
         }
         return $do_parse;
+    }
+
+
+    /** 言葉の記号を、振り分け規則の選択肢の形にする。 */
+    private static function lang_pattern()
+    {
+        return '(' . implode('|', array_map(function ($code) {
+            return preg_quote($code, '/');
+        }, array_keys(self::languages()))) . ')';
+    }
+
+    /**
+     * WordPress の振り分け規則を、言葉の接頭辞付きで複製する。
+     * /en/記事/ は、記事の規則に muse_lang=en を添えた形で解釈される。
+     * 受け口（wp-json）、サイトマップ、フィードなど接頭辞を付けない
+     * 場所の規則は複製しない。
+     */
+    public static function rewrite_rules($rules)
+    {
+        if (!is_array($rules) || !$rules) {
+            return $rules;
+        }
+        $pattern = self::lang_pattern();
+        $prefixed = ['^' . $pattern . '/?$' => 'index.php?muse_lang=$matches[1]'];
+        foreach ($rules as $regex => $query) {
+            if (preg_match('#^\^?(wp-json|wp-sitemap|robots\\\.txt|feed|comments/feed|wp-admin|wp-login|xmlrpc)#', $regex)) {
+                continue;
+            }
+            $rest = ltrim((string) $regex, '^');
+            if ($rest === '' || $rest === '$') {
+                continue;
+            }
+            $shifted = preg_replace_callback('/\$matches\[(\d+)\]/', function ($m) {
+                return '$matches[' . ((int) $m[1] + 1) . ']';
+            }, (string) $query);
+            $separator = (strpos($shifted, '?') === false) ? '?' : '&';
+            $prefixed['^' . $pattern . '/' . $rest] = $shifted . $separator . 'muse_lang=$matches[1]';
+        }
+        return $prefixed + $rules;
+    }
+
+    public static function query_vars($vars)
+    {
+        $vars[] = 'muse_lang';
+        return $vars;
+    }
+
+    /** 振り分けで決まった言葉を受け取る。 */
+    public static function filter_request($query_vars)
+    {
+        if (!empty($query_vars['muse_lang']) && isset(self::languages()[$query_vars['muse_lang']])) {
+            self::$url_lang = $query_vars['muse_lang'];
+        }
+        return $query_vars;
+    }
+
+    /**
+     * 版が替わったら振り分け規則を作り直す。圧縮ファイルを上げて
+     * 入れ替えただけでは有効化の処理が走らないため。
+     */
+    public static function maybe_flush_rules()
+    {
+        if (get_option('muse_translates_version') !== self::VERSION) {
+            flush_rewrite_rules(false);
+            update_option('muse_translates_version', self::VERSION, false);
+        }
     }
 
     /** 接頭辞を付けてはいけない場所かどうか。 */
@@ -322,7 +391,8 @@ final class Muse_Translates
     {
         if (is_admin() || (defined('REST_REQUEST') && REST_REQUEST)
             || is_feed() || is_robots() || is_trackback()
-            || get_query_var('sitemap') || get_query_var('sitemap-stylesheet')) {
+            || get_query_var('sitemap') || get_query_var('sitemap-stylesheet')
+            || isset($_GET['sitemap']) || isset($_GET['sitemap-stylesheet'])) {
             return;
         }
         $method = strtoupper((string) ($_SERVER['REQUEST_METHOD'] ?? 'GET'));
@@ -1267,12 +1337,18 @@ final class Muse_Translates
 
 register_activation_hook(__FILE__, function () {
     Muse_Translates::secret();
+    flush_rewrite_rules(false);
+    update_option('muse_translates_version', Muse_Translates::VERSION, false);
     if (!get_option(Muse_Translates::OPTION_SETTINGS)) {
         add_option(Muse_Translates::OPTION_SETTINGS, ['default_lang' => 'ja', 'auto_switcher' => 1]);
     }
 });
 
 add_filter('do_parse_request', ['Muse_Translates', 'parse_lang_prefix'], 1, 3);
+add_filter('rewrite_rules_array', ['Muse_Translates', 'rewrite_rules']);
+add_filter('query_vars', ['Muse_Translates', 'query_vars']);
+add_filter('request', ['Muse_Translates', 'filter_request']);
+add_action('init', ['Muse_Translates', 'maybe_flush_rules'], 20);
 add_action('template_redirect', ['Muse_Translates', 'redirect_to_lang_url'], 1);
 add_filter('redirect_canonical', ['Muse_Translates', 'filter_redirect_canonical'], 10, 2);
 add_action('init', function () { remove_action('wp_head', 'rel_canonical'); });
