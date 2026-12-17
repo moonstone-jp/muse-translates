@@ -2,7 +2,7 @@
 /**
  * Plugin Name: Muse Translates
  * Description: 機械翻訳ではなく、持ち主の Muse が流暢に翻訳した記事を九つの言葉（日本語、英語、フランス語、簡体字、繁体字、韓国語、スペイン語、イタリア語、ドイツ語）で読めるようにする小さなプラグイン。翻訳は記事ごとに持ち、読む人は言葉を選んで読む。
- * Version: 1.0.10
+ * Version: 1.0.11
  * Author: moonstone
  * License: MIT
  * Text Domain: muse-translates
@@ -14,7 +14,7 @@ if (!defined('ABSPATH')) {
 
 final class Muse_Translates
 {
-    const VERSION = '1.0.10';
+    const VERSION = '1.0.11';
     const META_KEY = '_muse_translates';
     const COOKIE = 'muse_translates_lang';
     const OPTION_SECRET = 'muse_translates_secret';
