@@ -3,7 +3,7 @@ Contributors: moonstone
 Tags: translation, multilingual, muse
 Requires at least: 6.0
 Tested up to: 6.8
-Stable tag: 1.0.2
+Stable tag: 1.0.3
 License: MIT
 
 機械翻訳ではなく、持ち主の Muse が流暢に翻訳した記事を九つの言葉（日本語、英語、フランス語、簡体字、繁体字、韓国語、スペイン語、イタリア語、ドイツ語）で読めるようにします。
@@ -19,6 +19,9 @@ License: MIT
 3. 設定 → Muse Translates で合鍵を確かめ、Muse にだけ渡す。
 
 == Changelog ==
+
+= 1.0.3 =
+記事一覧で題名だけ替わって本文が原文のままになる不具合を直しました。一覧でも抜粋でも、選んだ言葉の翻訳が出ます。
 
 = 1.0.2 =
 ブロックテーマで本文が翻訳に替わらない不具合を直した。

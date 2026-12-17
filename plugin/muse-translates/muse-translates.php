@@ -2,7 +2,7 @@
 /**
  * Plugin Name: Muse Translates
  * Description: 機械翻訳ではなく、持ち主の Muse が流暢に翻訳した記事を九つの言葉（日本語、英語、フランス語、簡体字、繁体字、韓国語、スペイン語、イタリア語、ドイツ語）で読めるようにする小さなプラグイン。翻訳は記事ごとに持ち、読む人は言葉を選んで読む。
- * Version: 1.0.2
+ * Version: 1.0.3
  * Author: moonstone
  * License: MIT
  * Text Domain: muse-translates
@@ -14,7 +14,7 @@ if (!defined('ABSPATH')) {
 
 final class Muse_Translates
 {
-    const VERSION = '1.0.2';
+    const VERSION = '1.0.3';
     const META_KEY = '_muse_translates';
     const COOKIE = 'muse_translates_lang';
     const OPTION_SECRET = 'muse_translates_secret';
@@ -190,7 +190,7 @@ final class Muse_Translates
         if (is_object($post) && isset($post->ID)) {
             return (int) $post->ID;
         }
-        if (is_numeric($post)) {
+        if (is_numeric($post) && (int) $post > 0) {
             return (int) $post;
         }
         $current = get_post();
@@ -224,10 +224,12 @@ final class Muse_Translates
             return $content;
         }
         // ブロックテーマでは本文の描画時点で in_the_loop() が偽になるため、
-        // 判定には使わない。表示中の記事は問い合わせ対象から取る。
-        $id = (int) get_queried_object_id();
-        if (!$id) {
-            $id = self::post_id_of(0);
+        // 判定には使わない。記事一覧では今描いている記事（全体の記事）を、
+        // 記事単体では問い合わせ対象を取る。一覧で問い合わせ対象だけ見ると
+        // 記事が特定できず、題名だけ替わって本文が原文のままになる。
+        $id = self::post_id_of(0);
+        if (!$id || !get_post($id)) {
+            $id = (int) get_queried_object_id();
         }
         if (!$id) {
             return $content;
@@ -241,6 +243,55 @@ final class Muse_Translates
             return '<p class="muse-translates-not-yet">' . esc_html($ui['not_yet']) . '</p>' . $content;
         }
         return $content;
+    }
+
+    /** 記事一覧のブロック描画でも、描いている記事の翻訳を出す。 */
+    public static function render_block($block_content, $block, $instance = null)
+    {
+        if (is_admin()) {
+            return $block_content;
+        }
+        $name = $block['blockName'] ?? '';
+        if ($name !== 'core/post-content' && $name !== 'core/post-excerpt') {
+            return $block_content;
+        }
+        $lang = self::current_lang();
+        if ($lang === 'ja') {
+            return $block_content;
+        }
+        $id = 0;
+        if ($instance && isset($instance->context['postId'])) {
+            $id = (int) $instance->context['postId'];
+        }
+        if (!$id) {
+            $id = self::post_id_of(0);
+        }
+        if (!$id) {
+            return $block_content;
+        }
+        $t = self::translation($id, $lang);
+        if (!$t) {
+            return $block_content;
+        }
+        if ($name === 'core/post-content') {
+            if (empty($t['content'])) {
+                return $block_content;
+            }
+            $inner = apply_filters('muse_translates_content', wpautop($t['content']), $id, $lang);
+        } else {
+            $inner = !empty($t['excerpt'])
+                ? esc_html($t['excerpt'])
+                : (!empty($t['content']) ? esc_html(wp_trim_words(wp_strip_all_tags($t['content']), 55, '…')) : '');
+            if ($inner === '') {
+                return $block_content;
+            }
+        }
+        $pos = strpos($block_content, '>');
+        $end = strrpos($block_content, '</');
+        if ($pos === false || $end === false || $end <= $pos) {
+            return $inner;
+        }
+        return substr($block_content, 0, $pos + 1) . $inner . substr($block_content, $end);
     }
 
     public static function filter_excerpt($excerpt, $post = null)
@@ -468,4 +519,5 @@ add_filter('language_attributes', ['Muse_Translates', 'html_lang']);
 add_filter('the_title', ['Muse_Translates', 'filter_title'], 10, 2);
 add_filter('the_content', ['Muse_Translates', 'filter_content']);
 add_filter('get_the_excerpt', ['Muse_Translates', 'filter_excerpt'], 10, 2);
+add_filter('render_block', ['Muse_Translates', 'render_block'], 10, 3);
 add_shortcode('muse_translates_switcher', ['Muse_Translates', 'switcher_html']);
