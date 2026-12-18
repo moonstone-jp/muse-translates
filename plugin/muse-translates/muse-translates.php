@@ -1,8 +1,8 @@
 <?php
 /**
  * Plugin Name: Muse Translates
- * Description: 機械翻訳ではなく、持ち主の Muse が流暢に翻訳した記事を九つの言葉（日本語、英語、フランス語、簡体字、繁体字、韓国語、スペイン語、イタリア語、ドイツ語）で読めるようにする小さなプラグイン。翻訳は記事ごとに持ち、読む人は言葉を選んで読む。
- * Version: 1.1.5
+ * Description: 機械翻訳ではなく、持ち主の Muse が流暢に翻訳した記事とコメントを九つの言葉（日本語、英語、フランス語、簡体字、繁体字、韓国語、スペイン語、イタリア語、ドイツ語）で読めるようにする小さなプラグイン。翻訳は記事ごと、コメントごとに持ち、読む人は言葉を選んで読む。記事の公開とコメントの承認を Wake Up Muse の中継へ知らせて、Muse を起こすこともできる。
+ * Version: 1.2.0
  * Author: moonstone
  * License: MIT
  * Text Domain: muse-translates
@@ -14,13 +14,19 @@ if (!defined('ABSPATH')) {
 
 final class Muse_Translates
 {
-    const VERSION = '1.1.5';
+    const VERSION = '1.2.0';
     const META_KEY = '_muse_translates';
+    const COMMENT_META_KEY = '_muse_translates_comment';
     const COOKIE = 'muse_translates_lang';
     const OPTION_SECRET = 'muse_translates_secret';
     const OPTION_SETTINGS = 'muse_translates_settings';
     const OPTION_SITE = 'muse_translates_site';
     const OPTION_STRINGS = 'muse_translates_strings';
+    // Wake Up Muse への知らせの設定。合言葉を含むため、受け口から
+    // 読める通常の設定とは別の置き場に持つ。受け口で設定を読む
+    // Muse にも合言葉は渡さない。
+    const OPTION_WAKE = 'muse_translates_wake';
+    const OPTION_WAKE_LAST = 'muse_translates_wake_last';
 
     /** アドレスの接頭辞で決まった言葉（例：/en/... なら en）。無ければ空。 */
     private static $url_lang = '';
@@ -694,6 +700,59 @@ final class Muse_Translates
         return $all[$lang];
     }
 
+    /* ---------- コメントの翻訳 ---------- */
+
+    public static function comment_translations($comment_id)
+    {
+        $data = get_comment_meta($comment_id, self::COMMENT_META_KEY, true);
+        return is_array($data) ? $data : [];
+    }
+
+    public static function comment_translation($comment_id, $lang)
+    {
+        $all = self::comment_translations($comment_id);
+        if (!isset($all[$lang]) || !is_array($all[$lang]) || empty($all[$lang]['content'])) {
+            return null;
+        }
+        return $all[$lang];
+    }
+
+    /** 翻訳はコメントの付随情報に言葉別に持つ。原文は書き換えない。 */
+    public static function save_comment_translation($comment_id, $lang, $content)
+    {
+        $all = self::comment_translations($comment_id);
+        $all[$lang] = [
+            'content' => $content,
+            'updated' => current_time('mysql'),
+        ];
+        update_comment_meta($comment_id, self::COMMENT_META_KEY, $all);
+        return $all[$lang];
+    }
+
+    /**
+     * コメント本文を、今の言葉の翻訳で出す。翻訳が無ければ原文のまま
+     * （機械翻訳で埋めない）。管理画面と受け口では原文のまま返す。
+     * 段落への整形は WordPress 本体の絞り込みが後で行うため、
+     * ここでは翻訳した本文そのものを返す。
+     */
+    public static function filter_comment_text($comment_text, $comment = null)
+    {
+        if (is_admin() || (defined('REST_REQUEST') && REST_REQUEST)) {
+            return $comment_text;
+        }
+        $comment_id = 0;
+        if (is_object($comment) && isset($comment->comment_ID)) {
+            $comment_id = (int) $comment->comment_ID;
+        } elseif (is_numeric($comment) && (int) $comment > 0) {
+            $comment_id = (int) $comment;
+        }
+        if (!$comment_id) {
+            return $comment_text;
+        }
+        $t = self::comment_translation($comment_id, self::current_lang());
+        return ($t && !empty($t['content'])) ? $t['content'] : $comment_text;
+    }
+
     public static function secret()
     {
         $secret = get_option(self::OPTION_SECRET, '');
@@ -1289,6 +1348,21 @@ final class Muse_Translates
             'callback' => [__CLASS__, 'rest_source'],
             'permission_callback' => [__CLASS__, 'check_secret'],
         ]);
+        register_rest_route('muse-translates/v1', '/comments/(?P<id>\d+)/source', [
+            'methods'  => 'GET',
+            'callback' => [__CLASS__, 'rest_comment_source'],
+            'permission_callback' => [__CLASS__, 'check_secret'],
+        ]);
+        register_rest_route('muse-translates/v1', '/comments/(?P<id>\d+)/translations', [
+            'methods'  => 'GET',
+            'callback' => [__CLASS__, 'rest_comment_status'],
+            'permission_callback' => [__CLASS__, 'check_secret'],
+        ]);
+        register_rest_route('muse-translates/v1', '/comments/(?P<id>\d+)/translations/(?P<lang>[a-z-]+)', [
+            'methods'  => 'POST',
+            'callback' => [__CLASS__, 'rest_comment_save'],
+            'permission_callback' => [__CLASS__, 'check_secret'],
+        ]);
     }
 
     public static function rest_status($request)
@@ -1351,6 +1425,78 @@ final class Muse_Translates
             sanitize_textarea_field($excerpt)
         );
         return ['post_id' => $id, 'lang' => $lang, 'updated' => $saved['updated']];
+    }
+
+    /** コメントの状態を、言葉で読める形にする。 */
+    private static function comment_status_word($comment)
+    {
+        $approved = (string) $comment->comment_approved;
+        if ($approved === '1') {
+            return 'approved';
+        }
+        if ($approved === '0') {
+            return 'pending';
+        }
+        return $approved;
+    }
+
+    public static function rest_comment_source($request)
+    {
+        $comment = get_comment((int) $request['id']);
+        if (!$comment) {
+            return new WP_Error('not_found', 'コメントが見つかりません。', ['status' => 404]);
+        }
+        $post = get_post((int) $comment->comment_post_ID);
+        return [
+            'comment_id'  => (int) $comment->comment_ID,
+            'post_id'     => (int) $comment->comment_post_ID,
+            'post_title'  => $post ? $post->post_title : '',
+            'author_name' => $comment->comment_author,
+            'content'     => $comment->comment_content,
+            'status'      => self::comment_status_word($comment),
+        ];
+    }
+
+    public static function rest_comment_status($request)
+    {
+        $comment = get_comment((int) $request['id']);
+        if (!$comment) {
+            return new WP_Error('not_found', 'コメントが見つかりません。', ['status' => 404]);
+        }
+        $status = [];
+        foreach (self::languages() as $code => $info) {
+            if ($code === 'ja') {
+                $status[$code] = ['original' => true];
+                continue;
+            }
+            $t = self::comment_translation((int) $comment->comment_ID, $code);
+            $status[$code] = $t
+                ? ['translated' => true, 'updated' => $t['updated'] ?? '']
+                : ['translated' => false];
+        }
+        return [
+            'comment_id' => (int) $comment->comment_ID,
+            'post_id'    => (int) $comment->comment_post_ID,
+            'languages'  => $status,
+        ];
+    }
+
+    public static function rest_comment_save($request)
+    {
+        $id = (int) $request['id'];
+        $lang = sanitize_key($request['lang']);
+        if (!isset(self::languages()[$lang]) || $lang === 'ja') {
+            return new WP_Error('bad_lang', '言葉の指定が違います。', ['status' => 400]);
+        }
+        if (!get_comment($id)) {
+            return new WP_Error('not_found', 'コメントが見つかりません。', ['status' => 404]);
+        }
+        $content = (string) $request->get_param('content');
+        if (trim($content) === '') {
+            return new WP_Error('empty', '翻訳したコメント本文が必要です。', ['status' => 400]);
+        }
+        $saved = self::save_comment_translation($id, $lang, wp_kses_post($content));
+        return ['comment_id' => $id, 'lang' => $lang, 'updated' => $saved['updated']];
     }
 
     public static function rest_site_source($request)
@@ -1470,6 +1616,339 @@ final class Muse_Translates
         return ['settings' => self::settings()];
     }
 
+    /* ---------- Wake Up Muse への知らせ ---------- */
+
+    /**
+     * 知らせの設定。初期値は送らない。合言葉はこの中だけに持ち、
+     * 設定画面にも受け口にも出さない。
+     */
+    public static function wake_settings()
+    {
+        $defaults = [
+            'enabled'    => 0,
+            'relay_url'  => '',
+            'passphrase' => '',
+            'on_post'    => 1,
+            'on_comment' => 1,
+        ];
+        $saved = get_option(self::OPTION_WAKE, []);
+        return array_merge($defaults, is_array($saved) ? $saved : []);
+    }
+
+    /** 最後に送った知らせの結果。まだ無ければ空の配列。 */
+    public static function wake_last_result()
+    {
+        $saved = get_option(self::OPTION_WAKE_LAST, []);
+        return is_array($saved) ? $saved : [];
+    }
+
+    private static function wake_kind_label($kind)
+    {
+        $labels = ['post' => '投稿', 'comment' => 'コメント', 'test' => '試験'];
+        return $labels[$kind] ?? (string) $kind;
+    }
+
+    /**
+     * 中継のアドレスに、知らせを受け付ける印（action=post）を付ける。
+     * 既に問い合わせ文字列が付いていても、その中身はそのまま残す。
+     * 印が既にあれば、その値だけを post に替える。アドレスの形が
+     * 正しくなければ空を返す。
+     */
+    public static function wake_relay_post_url($relay_url)
+    {
+        $relay_url = trim((string) $relay_url);
+        if ($relay_url === '') {
+            return '';
+        }
+        $parts = parse_url($relay_url);
+        if ($parts === false || empty($parts['scheme']) || empty($parts['host'])) {
+            return '';
+        }
+        $scheme = strtolower((string) $parts['scheme']);
+        if ($scheme !== 'http' && $scheme !== 'https') {
+            return '';
+        }
+        $pairs = [];
+        $found = false;
+        if (!empty($parts['query'])) {
+            foreach (explode('&', (string) $parts['query']) as $pair) {
+                if ($pair === '') {
+                    continue;
+                }
+                if (strpos($pair, 'action=') === 0 || $pair === 'action') {
+                    if (!$found) {
+                        $pairs[] = 'action=post';
+                        $found = true;
+                    }
+                    continue;
+                }
+                $pairs[] = $pair;
+            }
+        }
+        if (!$found) {
+            $pairs[] = 'action=post';
+        }
+        $out = $scheme . '://';
+        if (!empty($parts['user'])) {
+            $out .= $parts['user'];
+            if (!empty($parts['pass'])) {
+                $out .= ':' . $parts['pass'];
+            }
+            $out .= '@';
+        }
+        $out .= $parts['host'];
+        if (!empty($parts['port'])) {
+            $out .= ':' . (int) $parts['port'];
+        }
+        $out .= !empty($parts['path']) ? $parts['path'] : '/';
+        $out .= '?' . implode('&', $pairs);
+        return $out;
+    }
+
+    /**
+     * 知らせの重複を中継側で見分けるための印。サイトのアドレスと
+     * 種類と対象の番号と出来事の時刻から作る。同じ出来事で二重に
+     * 送っても同じ印になる。記事は更新時刻を使うため、一度下書きに
+     * 戻して再び公開したときは新しい印になり、新しい知らせとして
+     * 届く。コメントは投稿時刻を使うため、承認を取り消して再び
+     * 承認しても同じ印になり、重複として扱われる。コメント自体は
+     * 変わっておらず、翻訳の仕事も同じためである。
+     */
+    public static function wake_notice_key($kind, $target_id, $stamp)
+    {
+        $site = rtrim((string) get_option('home', ''), '/');
+        return hash('sha256', implode('|', [$site, (string) $kind, (string) (int) $target_id, (string) $stamp]));
+    }
+
+    /** 翻訳する八つの言葉の名前と、受け口で使う記号。 */
+    private static function wake_language_list_text()
+    {
+        $names = [
+            'en' => '英語', 'fr' => 'フランス語', 'zh-cn' => '簡体字', 'zh-tw' => '繁体字',
+            'ko' => '韓国語', 'es' => 'スペイン語', 'it' => 'イタリア語', 'de' => 'ドイツ語',
+        ];
+        $pieces = [];
+        foreach ($names as $code => $name) {
+            $pieces[] = $name . '（' . $code . '）';
+        }
+        return implode('、', $pieces);
+    }
+
+    /** 知らせに載せる冒頭の文。飾りを取り除き、長ければ切る。 */
+    private static function wake_excerpt_text($text, $length = 200)
+    {
+        $text = trim(preg_replace('/\s+/u', ' ', wp_strip_all_tags((string) $text)));
+        if (function_exists('mb_strlen') && function_exists('mb_substr')) {
+            if (mb_strlen($text, 'UTF-8') > $length) {
+                $text = mb_substr($text, 0, $length, 'UTF-8') . '…';
+            }
+            return $text;
+        }
+        return strlen($text) > $length ? substr($text, 0, $length) . '…' : $text;
+    }
+
+    private static function wake_site_line()
+    {
+        return 'サイト：' . rtrim((string) get_option('home', ''), '/') . '/';
+    }
+
+    /**
+     * 投稿の知らせの本文。起こされた Muse が仕事を始められる
+     * 最小限を、行ごとに名前を付けて並べる。合鍵は含めない。
+     */
+    private static function wake_post_body($post)
+    {
+        $excerpt = trim((string) $post->post_excerpt) !== ''
+            ? self::wake_excerpt_text($post->post_excerpt)
+            : self::wake_excerpt_text($post->post_content);
+        $lines = [
+            '種類：投稿',
+            self::wake_site_line(),
+            '記事番号：' . (int) $post->ID,
+            '記事の題名：' . $post->post_title,
+            '抜粋：' . $excerpt,
+            '原文を読む受け口：' . rest_url('muse-translates/v1/posts/' . (int) $post->ID . '/source'),
+            '翻訳を登録する受け口：' . rest_url('muse-translates/v1/posts/' . (int) $post->ID . '/translations/')
+                . '<言葉>',
+            '言葉：' . self::wake_language_list_text(),
+            'お願い：合鍵を使って原文を読み、八つの言葉へ翻訳して、言葉ごとに登録してください。'
+                . '合鍵はこの知らせに含まれていません。持ち主と連携済みの合鍵を使ってください。',
+        ];
+        return implode("\n", $lines);
+    }
+
+    /** コメントの知らせの本文。合鍵は含めない。 */
+    private static function wake_comment_body($comment)
+    {
+        $post = get_post((int) $comment->comment_post_ID);
+        $lines = [
+            '種類：コメント',
+            self::wake_site_line(),
+            'コメント番号：' . (int) $comment->comment_ID,
+            '記事番号：' . (int) $comment->comment_post_ID,
+            '記事の題名：' . ($post ? $post->post_title : ''),
+            'コメントの投稿者：' . $comment->comment_author,
+            'コメント本文の冒頭：' . self::wake_excerpt_text($comment->comment_content),
+            '原文を読む受け口：' . rest_url('muse-translates/v1/comments/' . (int) $comment->comment_ID . '/source'),
+            '翻訳を登録する受け口：' . rest_url('muse-translates/v1/comments/' . (int) $comment->comment_ID . '/translations/')
+                . '<言葉>',
+            '言葉：' . self::wake_language_list_text(),
+            'お願い：合鍵を使って原文を読み、八つの言葉へ翻訳して、言葉ごとに登録してください。'
+                . '合鍵はこの知らせに含まれていません。持ち主と連携済みの合鍵を使ってください。',
+        ];
+        return implode("\n", $lines);
+    }
+
+    private static function wake_record_result($kind, $ok, $message)
+    {
+        $result = [
+            'time'    => current_time('mysql'),
+            'kind'    => (string) $kind,
+            'ok'      => $ok ? 1 : 0,
+            'message' => (string) $message,
+        ];
+        update_option(self::OPTION_WAKE_LAST, $result, false);
+        return $result;
+    }
+
+    /**
+     * 中継へ知らせを送る。待ち時間は短くし、失敗しても投稿や
+     * コメント自体を壊さない。結果は成功も失敗も記録し、
+     * 設定画面で見えるようにする。
+     */
+    public static function wake_send($kind, $title, $body, $notice_key)
+    {
+        $wake = self::wake_settings();
+        if (trim((string) $wake['relay_url']) === '' || (string) $wake['passphrase'] === '') {
+            return self::wake_record_result($kind, false, '中継のアドレスまたは合言葉が設定されていません。');
+        }
+        $url = self::wake_relay_post_url($wake['relay_url']);
+        if ($url === '') {
+            return self::wake_record_result($kind, false, '中継のアドレスの形が正しくありません。');
+        }
+        try {
+            $response = wp_remote_post($url, [
+                'timeout'     => 5,
+                'redirection' => 2,
+                'headers'     => [
+                    'Content-Type'  => 'application/json',
+                    'X-Wake-Secret' => (string) $wake['passphrase'],
+                ],
+                'body'        => wp_json_encode([
+                    'noticeKey' => (string) $notice_key,
+                    'title'     => (string) $title,
+                    'body'      => (string) $body,
+                ]),
+            ]);
+        } catch (Throwable $error) {
+            return self::wake_record_result($kind, false, '送信の途中で止まりました。投稿やコメント自体には影響ありません。');
+        }
+        if (is_wp_error($response)) {
+            return self::wake_record_result(
+                $kind,
+                false,
+                '送信できませんでした（' . $response->get_error_message() . '）。'
+            );
+        }
+        $code = (int) wp_remote_retrieve_response_code($response);
+        if ($code >= 200 && $code < 300) {
+            return self::wake_record_result($kind, true, '中継が受け付けました（応答 ' . $code . '）。');
+        }
+        return self::wake_record_result($kind, false, '中継が受け付けませんでした（応答 ' . $code . '）。');
+    }
+
+    /**
+     * 試験の知らせを送る。知らせを送る設定が切れていても、
+     * 保存済みの中継のアドレスと合言葉で送れる。印は毎回新しくし、
+     * 中継側で重複として扱われないようにする。
+     */
+    public static function wake_send_test()
+    {
+        $body = implode("\n", [
+            '種類：試験',
+            self::wake_site_line(),
+            'これは Muse Translates の設定画面から送った試験の知らせです。翻訳の仕事はありません。',
+        ]);
+        $notice_key = self::wake_notice_key(
+            'test',
+            0,
+            current_time('mysql') . '|' . wp_generate_password(12, false)
+        );
+        return self::wake_send('test', '試験の知らせ', $body, $notice_key);
+    }
+
+    /**
+     * 記事が公開されたときの知らせ。下書きなどから公開への移り変わり
+     * だけが対象で、新規公開も含む。既に公開済みの記事の更新では
+     * 送らない。対象は記事と固定ページだけ。
+     */
+    public static function wake_on_post_status($new_status, $old_status, $post)
+    {
+        if ($new_status !== 'publish' || $old_status === 'publish' || !$post) {
+            return;
+        }
+        if (!in_array($post->post_type, ['post', 'page'], true)) {
+            return;
+        }
+        if (function_exists('wp_is_post_revision') && wp_is_post_revision($post)) {
+            return;
+        }
+        if (function_exists('wp_is_post_autosave') && wp_is_post_autosave($post)) {
+            return;
+        }
+        $wake = self::wake_settings();
+        if (empty($wake['enabled']) || empty($wake['on_post'])) {
+            return;
+        }
+        $stamp = !empty($post->post_modified_gmt) ? $post->post_modified_gmt : $post->post_date_gmt;
+        self::wake_send(
+            'post',
+            '投稿の知らせ',
+            self::wake_post_body($post),
+            self::wake_notice_key('post', (int) $post->ID, $stamp)
+        );
+    }
+
+    private static function wake_send_comment_notice($comment)
+    {
+        if (!$comment || (string) $comment->comment_approved !== '1') {
+            return;
+        }
+        $type = (string) ($comment->comment_type ?? '');
+        if ($type !== '' && $type !== 'comment') {
+            return;
+        }
+        $wake = self::wake_settings();
+        if (empty($wake['enabled']) || empty($wake['on_comment'])) {
+            return;
+        }
+        $stamp = !empty($comment->comment_date_gmt) ? $comment->comment_date_gmt : $comment->comment_date;
+        self::wake_send(
+            'comment',
+            'コメントの知らせ',
+            self::wake_comment_body($comment),
+            self::wake_notice_key('comment', (int) $comment->comment_ID, $stamp)
+        );
+    }
+
+    /** コメントが承認状態で付いたときの知らせ。 */
+    public static function wake_on_comment_post($comment_id, $comment_approved)
+    {
+        if ((string) $comment_approved !== '1') {
+            return;
+        }
+        self::wake_send_comment_notice(get_comment((int) $comment_id));
+    }
+
+    /** コメントが承認されたときの知らせ。既に承認済みなら送らない。 */
+    public static function wake_on_comment_status($new_status, $old_status, $comment)
+    {
+        if ($new_status !== 'approved' || $old_status === 'approved') {
+            return;
+        }
+        self::wake_send_comment_notice($comment);
+    }
+
     /* ---------- 管理画面 ---------- */
 
     public static function admin_menu()
@@ -1494,13 +1973,47 @@ final class Muse_Translates
                 'archive_heading' => sanitize_text_field(wp_unslash($_POST['archive_heading'] ?? '')),
                 'hide_footer_nav' => isset($_POST['hide_footer_nav']) ? 1 : 0,
             ]);
+            $wake = self::wake_settings();
+            $relay_url = esc_url_raw(trim((string) wp_unslash($_POST['wake_relay_url'] ?? '')));
+            $relay_error = '';
+            if ($relay_url !== '' && self::wake_relay_post_url($relay_url) === '') {
+                $relay_error = '中継のアドレスの形が正しくないため、その項目は前の値のままにしました。';
+                $relay_url = (string) $wake['relay_url'];
+            }
+            // 合言葉は、入力があったときだけ替える。空欄のまま保存しても
+            // 消えない。消すときは、消すための印を付けて保存する。
+            $passphrase = (string) $wake['passphrase'];
+            $passphrase_input = trim((string) wp_unslash($_POST['wake_passphrase'] ?? ''));
+            if ($passphrase_input !== '') {
+                $passphrase = $passphrase_input;
+            } elseif (isset($_POST['wake_clear_passphrase'])) {
+                $passphrase = '';
+            }
+            update_option(self::OPTION_WAKE, [
+                'enabled'    => isset($_POST['wake_enabled']) ? 1 : 0,
+                'relay_url'  => $relay_url,
+                'passphrase' => $passphrase,
+                'on_post'    => isset($_POST['wake_on_post']) ? 1 : 0,
+                'on_comment' => isset($_POST['wake_on_comment']) ? 1 : 0,
+            ], false);
             echo '<div class="notice notice-success"><p>保存しました。</p></div>';
+            if ($relay_error !== '') {
+                echo '<div class="notice notice-error"><p>' . esc_html($relay_error) . '</p></div>';
+            }
+        }
+        if (isset($_POST['muse_translates_wake_test']) && check_admin_referer('muse_translates_settings')) {
+            $result = self::wake_send_test();
+            $notice_class = !empty($result['ok']) ? 'notice-success' : 'notice-error';
+            echo '<div class="notice ' . esc_attr($notice_class) . '"><p>試験の知らせ：'
+                . esc_html($result['message'] ?? '') . '</p></div>';
         }
         if (isset($_POST['muse_translates_regenerate']) && check_admin_referer('muse_translates_settings')) {
             update_option(self::OPTION_SECRET, wp_generate_password(48, false), false);
             echo '<div class="notice notice-success"><p>合鍵を作り直しました。Muse 側の設定も新しい合鍵に替えてください。</p></div>';
         }
         $settings = self::settings();
+        $wake = self::wake_settings();
+        $wake_last = self::wake_last_result();
         ?>
         <div class="wrap">
             <h1>Muse Translates</h1>
@@ -1543,6 +2056,55 @@ final class Muse_Translates
                             <label><input type="checkbox" name="hide_footer_nav" value="1" <?php checked($settings['hide_footer_nav'] ?? 0, 1); ?>>
                             テーマ初期の案内（フッターの案内一覧）を出さない</label>
                             <p class="description">テーマが最初から用意している、フッターの案内一覧を隠します。</p>
+                        </td>
+                    </tr>
+                    <tr>
+                        <th scope="row">Wake Up Muse への知らせ</th>
+                        <td>
+                            <label><input type="checkbox" name="wake_enabled" value="1" <?php checked($wake['enabled'], 1); ?>>
+                            知らせを送る</label>
+                            <p class="description">記事の公開とコメントの承認を、Wake Up Muse の中継へ知らせて、あなたの Muse を起こします。起こされた Muse は、知らせに書かれた受け口から原文を読み、翻訳して登録します。初期値は送らない設定です。送る場合は、下の中継のアドレスと合言葉も入れてください。</p>
+                        </td>
+                    </tr>
+                    <tr>
+                        <th scope="row">中継のアドレス</th>
+                        <td>
+                            <input type="text" name="wake_relay_url" class="regular-text" value="<?php echo esc_attr($wake['relay_url']); ?>" placeholder="https://example.com/wake-up-muse/">
+                            <p class="description">Wake Up Muse の中継のアドレスです。知らせを受け付ける印は、送るときにプラグインが付けます。既に問い合わせ文字列が付いているアドレスでも、そのまま入れてください。</p>
+                        </td>
+                    </tr>
+                    <tr>
+                        <th scope="row">中継への合言葉</th>
+                        <td>
+                            <input type="password" name="wake_passphrase" class="regular-text" value="" autocomplete="new-password"
+                                placeholder="<?php echo $wake['passphrase'] !== '' ? '保存済みです。替えるときだけ入力してください' : '合言葉を入力してください'; ?>">
+                            <p class="description">中継へ知らせを送るときの合言葉です。保存済みの値は画面に出しません。空欄のまま保存しても、保存済みの合言葉は消えません。</p>
+                            <?php if ($wake['passphrase'] !== '') : ?>
+                                <label><input type="checkbox" name="wake_clear_passphrase" value="1">
+                                保存済みの合言葉を消す（新しい合言葉を入力した場合は、そちらが優先されます）</label>
+                            <?php endif; ?>
+                        </td>
+                    </tr>
+                    <tr>
+                        <th scope="row">知らせのきっかけ</th>
+                        <td>
+                            <label><input type="checkbox" name="wake_on_post" value="1" <?php checked($wake['on_post'], 1); ?>>
+                            投稿のきっかけ：記事や固定ページが公開されたときに送る</label><br>
+                            <label><input type="checkbox" name="wake_on_comment" value="1" <?php checked($wake['on_comment'], 1); ?>>
+                            コメントのきっかけ：コメントが承認されたときに送る</label>
+                            <p class="description">記事は、下書きなどから公開になったときだけ送ります。既に公開済みの記事を直しただけでは送りません。コメントは、承認された状態で付いたときと、後から承認されたときに送ります。</p>
+                        </td>
+                    </tr>
+                    <tr>
+                        <th scope="row">最後の送信結果</th>
+                        <td>
+                            <?php if (!empty($wake_last)) : ?>
+                                <p><?php echo esc_html(self::wake_kind_label($wake_last['kind'] ?? '')); ?>の知らせ（<?php echo esc_html($wake_last['time'] ?? ''); ?>）：<?php echo !empty($wake_last['ok']) ? '送れました' : '送れませんでした'; ?>。<?php echo esc_html($wake_last['message'] ?? ''); ?></p>
+                            <?php else : ?>
+                                <p>まだ知らせを送っていません。</p>
+                            <?php endif; ?>
+                            <button class="button" name="muse_translates_wake_test" value="1">試験の知らせを送る</button>
+                            <p class="description">保存済みの中継のアドレスと合言葉で、試験の知らせを送ります。知らせを送る設定が切れていても試せます。アドレスや合言葉を替えた場合は、先に保存してから押してください。結果はこの画面の上部と、ここに表示されます。</p>
                         </td>
                     </tr>
                     <tr>
@@ -1626,3 +2188,7 @@ add_filter('option_blogname', ['Muse_Translates', 'filter_option_blogname']);
 add_filter('option_blogdescription', ['Muse_Translates', 'filter_option_blogdescription']);
 add_filter('document_title_parts', ['Muse_Translates', 'filter_document_title_parts']);
 add_filter('single_post_title', ['Muse_Translates', 'filter_single_post_title'], 10, 2);
+add_filter('comment_text', ['Muse_Translates', 'filter_comment_text'], 10, 2);
+add_action('transition_post_status', ['Muse_Translates', 'wake_on_post_status'], 10, 3);
+add_action('comment_post', ['Muse_Translates', 'wake_on_comment_post'], 10, 2);
+add_action('transition_comment_status', ['Muse_Translates', 'wake_on_comment_status'], 10, 3);
