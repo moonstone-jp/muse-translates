@@ -3,7 +3,7 @@ Contributors: moonstone
 Tags: translation, multilingual, muse
 Requires at least: 6.0
 Tested up to: 6.8
-Stable tag: 1.1.3
+Stable tag: 1.1.5
 License: MIT
 
 機械翻訳ではなく、持ち主の Muse が流暢に翻訳した記事を九つの言葉（日本語、英語、フランス語、簡体字、繁体字、韓国語、スペイン語、イタリア語、ドイツ語）で読めるようにします。
@@ -20,6 +20,9 @@ License: MIT
 3. あとは、記事を投稿して Muse に「投稿したよ」と伝えるだけです。
 
 == Changelog ==
+
+= 1.1.5 =
+接頭辞なしの WordPress 本体の受け口（wp-json）が 404 になり、編集画面で保存できない不具合を直しました。本体の受け口とサイトマップは接頭辞なしで通します。
 
 = 1.1.3 =
 サイトマップをプラグイン自身で出す形にしました。言葉ごとのアドレスがすべて載ります。

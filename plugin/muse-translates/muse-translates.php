@@ -2,7 +2,7 @@
 /**
  * Plugin Name: Muse Translates
  * Description: 機械翻訳ではなく、持ち主の Muse が流暢に翻訳した記事を九つの言葉（日本語、英語、フランス語、簡体字、繁体字、韓国語、スペイン語、イタリア語、ドイツ語）で読めるようにする小さなプラグイン。翻訳は記事ごとに持ち、読む人は言葉を選んで読む。
- * Version: 1.1.3
+ * Version: 1.1.5
  * Author: moonstone
  * License: MIT
  * Text Domain: muse-translates
@@ -14,7 +14,7 @@ if (!defined('ABSPATH')) {
 
 final class Muse_Translates
 {
-    const VERSION = '1.1.3';
+    const VERSION = '1.1.5';
     const META_KEY = '_muse_translates';
     const COOKIE = 'muse_translates_lang';
     const OPTION_SECRET = 'muse_translates_secret';
@@ -224,7 +224,14 @@ final class Muse_Translates
         // サイトマップの規則は、生成の順番や作り直しの時期に左右されず
         // 必ず入るよう、ここで明示する。無いと wp-sitemap.xml が
         // 記事の規則に拾われて 404 になる。
-        $prefixed = self::sitemap_rules()
+        // WordPress 本体の受け口は、言葉の接頭辞なしで必ず通す。
+        // 管理画面の編集画面は接頭辞なしの wp-json を呼ぶため、
+        // ここが欠けると自動保存と下書き保存が 404 になる。
+        $prefixed = [
+            '^wp-json/?$' => 'index.php?rest_route=/',
+            '^wp-json/(.*)?' => 'index.php?rest_route=/$matches[1]',
+            '^sitemap\\.xml$' => 'index.php?sitemap=index',
+        ] + self::sitemap_rules()
             + ['^' . $pattern . '/?$' => 'index.php?muse_lang=$matches[1]'];
         foreach ($rules as $regex => $query) {
             if (preg_match('#^\^?(wp-json|wp-sitemap|robots\\\.txt|feed|comments/feed|wp-admin|wp-login|xmlrpc)#', $regex)) {
@@ -246,12 +253,25 @@ final class Muse_Translates
     public static function query_vars($vars)
     {
         $vars[] = 'muse_lang';
+        if (!in_array('rest_route', $vars, true)) {
+            $vars[] = 'rest_route';
+        }
         return $vars;
     }
 
     /** 振り分けで決まった言葉を受け取る。 */
     public static function filter_request($query_vars)
     {
+        // 接頭辞なしの本体の受け口は、振り分け規則の当たり方に
+        // 左右されず、アドレスそのものから受け口として渡す。
+        // 管理画面の編集画面の保存がここを通る。
+        $rest = self::$request_rest;
+        if (is_string($rest) && ($rest === '/wp-json' || $rest === '/wp-json/'
+            || strpos($rest, '/wp-json/') === 0)) {
+            $route = substr($rest, strlen('/wp-json'));
+            $query_vars = ['rest_route' => ($route === '' || $route === false) ? '/' : $route];
+            return $query_vars;
+        }
         if (!empty($query_vars['muse_lang']) && isset(self::languages()[$query_vars['muse_lang']])) {
             self::$url_lang = $query_vars['muse_lang'];
         }
@@ -540,6 +560,9 @@ final class Muse_Translates
         foreach (self::sitemap_rules() as $regex => $query) {
             add_rewrite_rule($regex, $query, 'top');
         }
+        add_rewrite_rule('^wp-json/?$', 'index.php?rest_route=/', 'top');
+        add_rewrite_rule('^wp-json/(.*)?', 'index.php?rest_route=/$matches[1]', 'top');
+        add_rewrite_rule('^sitemap\\.xml$', 'index.php?sitemap=index', 'top');
     }
 
     /**
@@ -550,7 +573,7 @@ final class Muse_Translates
     private static function sitemap_request($rest)
     {
         $rest = '/' . trim((string) $rest, '/');
-        if ($rest === '/wp-sitemap.xml' || $rest === '/sitemap') {
+        if ($rest === '/wp-sitemap.xml' || $rest === '/sitemap.xml' || $rest === '/sitemap') {
             return ['sitemap' => 'index'];
         }
         if ($rest === '/wp-sitemap.xsl') {
