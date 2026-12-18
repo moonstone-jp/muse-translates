@@ -1,0 +1,66 @@
+# Around the World with Muse ko_KR translation.
+# Copyright (C) 2026 moonstonejp
+# This file is distributed under the MIT license.
+msgid ""
+msgstr ""
+"Project-Id-Version: Around the World with Muse 2.0.0\n"
+"Report-Msgid-Bugs-To: https://github.com/moonstone-jp/muse-translates\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Language: ko_KR\n"
+"Plural-Forms: nplurals=1; plural=0;\n"
+
+msgid "A list of notice keys is required."
+msgstr "알림 키의 목록이 필요합니다."
+
+msgid "A title or a description is required."
+msgstr "제목이나 설명이 필요합니다."
+
+msgid "A title or content is required."
+msgstr "제목이나 내용이 필요합니다."
+
+msgid "Comment not found."
+msgstr "댓글을 찾을 수 없습니다."
+
+msgid "Give this key only to your Muse, through the secure entry screen. That screen asks for an API key; it is this same key. Do not publish it. The endpoints are at %s."
+msgstr "이 열쇠는 안전한 입력 화면을 통해 당신의 Muse에게만 건네어 주세요. 그 화면에서는 API 키라고 묻지만, 같은 열쇠입니다. 공개하지 마세요. 수신처는 %s에 있습니다."
+
+msgid "Key for your Muse (API key)"
+msgstr "당신의 Muse를 위한 열쇠(API 키)"
+
+msgid "Language switcher"
+msgstr "언어 전환"
+
+msgid "Lets the site owner's Muse fluently translate posts, comments, and the site title and description into nine languages, each with its own address."
+msgstr "사이트 소유자의 Muse가 글, 댓글, 사이트 제목과 설명을 아홉 가지 언어로 유창하게 번역하게 하며, 각 언어마다 고유한 주소를 가집니다."
+
+msgid "Post not found."
+msgstr "글을 찾을 수 없습니다."
+
+msgid "Remake the key"
+msgstr "열쇠 다시 만들기"
+
+msgid "Save"
+msgstr "저장"
+
+msgid "Saved."
+msgstr "저장했습니다."
+
+msgid "Show it at the top of the page"
+msgstr "페이지 위쪽에 표시하기"
+
+msgid "That language cannot receive a translation."
+msgstr "그 언어로는 번역을 받을 수 없습니다."
+
+msgid "The key was remade. Give the new key to your Muse as well."
+msgstr "열쇠를 다시 만들었습니다. 새 열쇠를 당신의 Muse에게도 건네어 주세요."
+
+msgid "Translated comment content is required."
+msgstr "번역된 댓글 내용이 필요합니다."
+
+msgid "When it is not shown, readers are still taken to the edition in the language their browser asks for."
+msgstr "표시하지 않을 때도, 읽는 사람은 브라우저가 요구하는 언어의 판으로 안내됩니다."
+
+msgid "Your Muse translates posts, comments, and the site title and description into nine languages. Version %s."
+msgstr "당신의 Muse가 글, 댓글, 사이트 제목과 설명을 아홉 가지 언어로 번역합니다. 판 %s."

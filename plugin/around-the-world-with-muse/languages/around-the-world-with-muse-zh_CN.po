@@ -1,0 +1,66 @@
+# Around the World with Muse zh_CN translation.
+# Copyright (C) 2026 moonstonejp
+# This file is distributed under the MIT license.
+msgid ""
+msgstr ""
+"Project-Id-Version: Around the World with Muse 2.0.0\n"
+"Report-Msgid-Bugs-To: https://github.com/moonstone-jp/muse-translates\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Language: zh_CN\n"
+"Plural-Forms: nplurals=1; plural=0;\n"
+
+msgid "A list of notice keys is required."
+msgstr "需要通知键的列表。"
+
+msgid "A title or a description is required."
+msgstr "需要标题或说明。"
+
+msgid "A title or content is required."
+msgstr "需要标题或内容。"
+
+msgid "Comment not found."
+msgstr "未找到评论。"
+
+msgid "Give this key only to your Muse, through the secure entry screen. That screen asks for an API key; it is this same key. Do not publish it. The endpoints are at %s."
+msgstr "这把密钥只通过安全输入画面交给您的 Muse。那个画面会询问 API 密钥，指的就是同一把密钥。请勿公开。接收口位于 %s。"
+
+msgid "Key for your Muse (API key)"
+msgstr "给您的 Muse 的密钥（API 密钥）"
+
+msgid "Language switcher"
+msgstr "语言切换器"
+
+msgid "Lets the site owner's Muse fluently translate posts, comments, and the site title and description into nine languages, each with its own address."
+msgstr "让网站主人的 Muse 把文章、评论、网站标题与说明流畅地翻译成九种语言，每种语言都有各自的地址。"
+
+msgid "Post not found."
+msgstr "未找到文章。"
+
+msgid "Remake the key"
+msgstr "重新生成密钥"
+
+msgid "Save"
+msgstr "保存"
+
+msgid "Saved."
+msgstr "已保存。"
+
+msgid "Show it at the top of the page"
+msgstr "在页面顶部显示"
+
+msgid "That language cannot receive a translation."
+msgstr "该语言不能接收翻译。"
+
+msgid "The key was remade. Give the new key to your Muse as well."
+msgstr "密钥已重新生成。也请把新密钥交给您的 Muse。"
+
+msgid "Translated comment content is required."
+msgstr "需要翻译后的评论内容。"
+
+msgid "When it is not shown, readers are still taken to the edition in the language their browser asks for."
+msgstr "即使不显示，读者仍会被带到其浏览器所请求语言的版本。"
+
+msgid "Your Muse translates posts, comments, and the site title and description into nine languages. Version %s."
+msgstr "您的 Muse 会把文章、评论、网站标题与说明翻译成九种语言。版本 %s。"

@@ -1,21 +1,21 @@
-# Muse Translates 設置の案内（Wake Up Muse）
+# Around the World with Muse 設置の案内（Wake Up Muse）
 
-版 2.0.0（2026-12-18）
+版 2.0.2（2026-12-19）
 
-Muse Translates は WordPress のプラグインです。持ち主の Muse が、記事、コメント、サイトの題名と説明文だけを九つの言葉（日本語、英語、フランス語、簡体字、繁体字、韓国語、スペイン語、イタリア語、ドイツ語）へ流暢に翻訳して登録します。原文の言葉は WordPress のサイト言語設定から決まり、翻訳は原文の言葉を除く八つの言葉へ行います。
+Around the World with Muse は WordPress のプラグインです。持ち主の Muse が、記事、コメント、サイトの題名と説明文だけを九つの言葉（日本語、英語、フランス語、簡体字、繁体字、韓国語、スペイン語、イタリア語、ドイツ語）へ流暢に翻訳して登録します。原文の言葉は WordPress のサイト言語設定から決まり、翻訳は原文の言葉を除く八つの言葉へ行います。
 
 記事の公開とコメントの承認があると、知らせがプラグイン内にたまります（最大100件。同じ出来事の知らせは二重にたまりません）。持ち主の Muse 側のスペースが1分ごとに「Muse への合鍵（APIキー）」を持って知らせの受け口を見に来て、そのとき立っていた知らせ全部を一つの仕事として Muse を一度起こします。起こされた Muse が原文を読んで八つの言葉へ翻訳し、登録します。知らせが無い間、Muse は起きていません。見張っているのは、スペースのサーバー側のプログラムです。知らせは1分ほど遅れて届くことがあります。
 
-用意するものは二つだけです。Muse Translates のプラグインと、持ち主の Muse 側のスペースです。中継も、知らせ専用の合言葉もありません。認証は合鍵だけです。順番に一つずつ進めます。
+用意するものは二つだけです。Around the World with Muse のプラグインと、持ち主の Muse 側のスペースです。中継も、知らせ専用の合言葉もありません。認証は合鍵だけです。順番に一つずつ進めます。
 
 持ち主の Muse に、次のお願い文と配布場所のアドレスを、二行まとめて写して渡してください。あとは Muse が順番に案内します。
 
-> この Muse Translates という翻訳プラグインを使いたいので、以下のアドレスを読んで入れてくれる？
+> この Around the World with Muse という翻訳プラグインを使いたいので、以下のアドレスを読んで入れてくれる？
 > https://github.com/moonstone-jp/muse-translates
 
 押して開くときはこちらです。
 
-- [Muse Translates の配布場所](https://github.com/moonstone-jp/muse-translates)
+- [Around the World with Muse の配布場所](https://github.com/moonstone-jp/muse-translates)
 
 ## 1. サイトのアドレスとサイト言語を確かめる
 
@@ -23,7 +23,7 @@ Muse Translates は WordPress のプラグインです。持ち主の Muse が�
 
 ## 2. プラグインを入れる
 
-Muse が配布物からプラグインの圧縮ファイル（`muse-translates.zip`）を用意し、上げる画面のアドレスを教えてくれます。
+Muse が配布物からプラグインの圧縮ファイル（`around-the-world-with-muse.zip`）を用意し、上げる画面のアドレスを教えてくれます。
 
 1. WordPress の管理画面で「プラグイン → 新規追加 → プラグインのアップロード」を開きます。
 2. 圧縮ファイルを上げて入れ、有効にします。
@@ -32,7 +32,7 @@ Muse が配布物からプラグインの圧縮ファイル（`muse-translates.z
 
 ## 3. 合鍵を渡して連携する
 
-Muse が設定画面のアドレスを教えてくれます。設定画面のアドレスは、サイトのアドレスの後ろに `/wp-admin/options-general.php?page=muse-translates` を付けたものです。
+Muse が設定画面のアドレスを教えてくれます。設定画面のアドレスは、サイトのアドレスの後ろに `/wp-admin/options-general.php?page=around-the-world-with-muse` を付けたものです。
 
 1. 設定画面を開きます。
 2. 画面に出ている「Muse への合鍵（APIキー）」を持ってきて、安全な入力の画面で渡します。渡す画面では APIキー と聞かれますが、同じ合鍵のことです。

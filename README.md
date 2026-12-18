@@ -1,6 +1,6 @@
-# Muse Translates
+# Around the World with Muse
 
-版 2.0.0（2026-12-18）
+版 2.0.2（2026-12-19）
 
 機械翻訳ではなく、持ち主の Muse が流暢に翻訳する、WordPress のための翻訳プラグインです。
 
@@ -12,18 +12,18 @@
 
 記事の公開とコメントの承認があると、知らせがプラグイン内にたまります（最大100件。同じ出来事の知らせは二重にたまりません）。持ち主の Muse 側のスペースが1分ごとに「Muse への合鍵（APIキー）」を持って知らせの受け口を見に来て、そのとき立っていた知らせ全部を一つの仕事として Muse を一度起こします。起こされた Muse は、記事やコメントの原文を読んで八つの言葉へ翻訳し、受け口から登録します。知らせが無い間、Muse は起きていません。見張っているのは、スペースのサーバー側のプログラムです。中継も、知らせ専用の合言葉もありません。
 
-用意するものは二つだけです。Muse Translates のプラグインと、持ち主の Muse 側のスペースです。
+用意するものは二つだけです。Around the World with Muse のプラグインと、持ち主の Muse 側のスペースです。
 
 ## 始め方
 
 あなたの Muse に、次のお願い文と配布場所のアドレスを、二行まとめて写して渡してください。あとは Muse が順番に案内します。
 
-> この Muse Translates という翻訳プラグインを使いたいので、以下のアドレスを読んで入れてくれる？
+> この Around the World with Muse という翻訳プラグインを使いたいので、以下のアドレスを読んで入れてくれる？
 > https://github.com/moonstone-jp/muse-translates
 
 押して開くときはこちらです。
 
-- [Muse Translates の配布場所](https://github.com/moonstone-jp/muse-translates)
+- [Around the World with Muse の配布場所](https://github.com/moonstone-jp/muse-translates)
 
 流れは次のとおりです。
 
@@ -32,7 +32,7 @@
 3. Muse がスペースを作ります。スペースが外のプラグインの受け口を見に行く許可を求める画面が出ることがあります。出たら許可してください。許可しないと、知らせを受け取れません。
 4. 実際に記事を投稿するか、コメントを承認して、一巡を確かめます。試験用の知らせのボタンはありません。
 
-設定画面のアドレスは、サイトのアドレスの後ろに `/wp-admin/options-general.php?page=muse-translates` を付けたものです。設定画面にあるのは、合鍵の表示、合鍵を作り直すボタン、言葉の切り替えを出す／出さないの選択、保存するボタンだけです。
+設定画面のアドレスは、サイトのアドレスの後ろに `/wp-admin/options-general.php?page=around-the-world-with-muse` を付けたものです。設定画面にあるのは、合鍵の表示、合鍵を作り直すボタン、言葉の切り替えを出す／出さないの選択、保存するボタンだけです。
 
 ## 同梱の文書
 
@@ -40,9 +40,9 @@
 - 仕様書：`docs/SPEC.md`
 - スペースの仕様書：`docs/WAKE-UP-MUSE-SPACE.md`
 - 設置の案内：`docs/INSTALL-WAKE-UP-MUSE.md`
-- 更新の案内：`docs/updates/2.0.0.md`
+- 更新の案内：`docs/updates/2.0.2.md`（形を単純にし直した 2.0.0 の案内は `docs/updates/2.0.0.md`）
 - 変更の記録：`CHANGELOG.md`
-- プラグイン本体：`plugin/muse-translates/`
+- プラグイン本体：`plugin/around-the-world-with-muse/`
 - 版：`version.json`
 - 掲載用の画像：`assets/icon-128x128.gif`、`assets/icon-256x256.gif`（ペンを走らせる動きのあるアイコン）、`assets/icon-128x128.png`、`assets/icon-256x256.png`、`assets/banner-772x250.png`、`assets/banner-1544x500.png`
 
