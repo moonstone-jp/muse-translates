@@ -4,7 +4,7 @@ Tags: translation, multilingual, muse
 Requires at least: 6.0
 Tested up to: 7.2
 Requires PHP: 7.4
-Stable tag: 2.0.2
+Stable tag: 2.0.3
 License: MIT
 License URI: https://opensource.org/licenses/MIT
 
@@ -100,6 +100,9 @@ The places where translation records are kept are the same as in earlier version
 After remaking the key on the settings screen, hand the new key over again on the secure entry screen. That screen asks for an API key; it is this same key. The key is held only on the server side of the space and is not shown on the screen.
 
 == Changelog ==
+
+= 2.0.3 =
+The space specification was updated from a full round trip checked on a real site: the screen layout is proposed with a reference drawing (assets/space-screen.svg in the distribution, redrawn with a fictional site and post name), the screen wording is left to the owner and the Muse building it, and recording progress and results is limited to the owner, the owner's Muse, and the job the space launched. The plugin itself behaves as before; only the version display was raised.
 
 = 2.0.2 =
 The call that loaded the plugin's own screen translations was removed, following the warning from Plugin Check. The screen wording still shows in the nine languages, checked on WordPress 7.2 with the plugin installed from the distributed archive.

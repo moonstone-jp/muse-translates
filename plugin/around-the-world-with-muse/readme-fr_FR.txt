@@ -4,7 +4,7 @@ Tags: translation, multilingual, muse
 Requires at least: 6.0
 Tested up to: 7.2
 Requires PHP: 7.4
-Stable tag: 2.0.2
+Stable tag: 2.0.3
 License: MIT
 License URI: https://opensource.org/licenses/MIT
 
@@ -100,6 +100,9 @@ L’emplacement d’enregistrement des traductions est le même que dans la vers
 Après avoir refait la clé sur l’écran de réglages, transmettez de nouveau la nouvelle clé sur l’écran de saisie sécurisée. Sur l’écran de transmission, on vous demandera une clé API ; il s’agit de la même clé. La clé est conservée uniquement du côté serveur de l’espace et n’est pas affichée à l’écran.
 
 == Changelog ==
+
+= 2.0.3 =
+La spécification de l'espace a été mise à jour après un aller-retour complet vérifié sur un site réel : la disposition de l'écran est proposée avec un dessin de référence (assets/space-screen.svg dans la distribution, redessiné avec un nom de site et d'article fictifs), les mots de l'écran sont laissés au propriétaire et au Muse qui le construit, et l'enregistrement de l'avancement et des résultats est limité au propriétaire, à son Muse et à la tâche lancée par l'espace. Le comportement de l'extension ne change pas ; seul l'affichage de la version a été relevé.
 
 = 2.0.2 =
 L'appel qui chargeait les traductions des textes d'écran de l'extension a été supprimé, à la suite de l'avertissement de Plugin Check. Les textes d'écran s'affichent toujours dans les neuf langues, vérifié sur WordPress 7.2 avec l'extension installée depuis l'archive distribuée.

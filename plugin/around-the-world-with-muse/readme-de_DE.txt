@@ -4,7 +4,7 @@ Tags: translation, multilingual, muse
 Requires at least: 6.0
 Tested up to: 7.2
 Requires PHP: 7.4
-Stable tag: 2.0.2
+Stable tag: 2.0.3
 License: MIT
 License URI: https://opensource.org/licenses/MIT
 
@@ -100,6 +100,9 @@ Der Aufbewahrungsort der Übersetzungsaufzeichnungen ist derselbe wie in der vor
 Haben Sie den Schlüssel auf dem Einstellungsbildschirm neu erstellt, geben Sie den neuen Schlüssel auf dem Bildschirm für die sichere Eingabe erneut weiter. Auf dem Bildschirm zur Weitergabe wird nach einem API-Schlüssel gefragt, aber es ist derselbe Schlüssel. Der Schlüssel wird nur auf der Serverseite des Space gehalten und nicht auf dem Bildschirm gezeigt.
 
 == Changelog ==
+
+= 2.0.3 =
+Die Spezifikation des Raums wurde nach einem vollständigen Durchlauf auf einer echten Website aktualisiert: Der Bildschirmaufbau wird mit einer Referenzzeichnung vorgeschlagen (assets/space-screen.svg in der Verteilung, mit fiktivem Website- und Beitragsnamen neu gezeichnet), die Worte auf dem Bildschirm bleiben dem Eigentümer und dem bauenden Muse überlassen, und Fortschritt und Ergebnisse dürfen nur der Eigentümer, sein Muse und die vom Raum gestartete Aufgabe aufzeichnen. Das Verhalten des Plugins ändert sich nicht; nur die angezeigte Version wurde angehoben.
 
 = 2.0.2 =
 Der Aufruf, der die Übersetzungen der Bildschirmtexte des Plugins lud, wurde entfernt, entsprechend dem Hinweis von Plugin Check. Die Bildschirmtexte erscheinen weiterhin in den neun Sprachen, geprüft auf WordPress 7.2 mit dem aus dem verteilten Archiv installierten Plugin.

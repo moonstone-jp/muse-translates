@@ -4,7 +4,7 @@ Tags: translation, multilingual, muse
 Requires at least: 6.0
 Tested up to: 7.2
 Requires PHP: 7.4
-Stable tag: 2.0.2
+Stable tag: 2.0.3
 License: MIT
 License URI: https://opensource.org/licenses/MIT
 
@@ -100,6 +100,9 @@ Muse 的使用條件在這裡（依地區分為不同版本）。https://muse.ai
 在設定畫面重新產生密鑰後，請在安全的輸入畫面中重新交出新的密鑰。交出的畫面會詢問 API 金鑰，指的就是同一把密鑰。密鑰只保存在空間的伺服器端，不顯示在畫面上。
 
 == Changelog ==
+
+= 2.0.3 =
+根據在真實網站上完成一輪驗證的結果更新了空間規格說明：畫面配置以參考圖的形式提出（發行包中的 assets/space-screen.svg，使用虛構的網站名和文章名重繪），畫面用詞交由擁有者和負責建置的 Muse 決定，進度與結果的記錄僅限擁有者、擁有者的 Muse 以及空間啟動的工作。外掛本身的行為不變，僅提升了版本顯示。
 
 = 2.0.2 =
 依照 Plugin Check 的提醒，移除了載入外掛自身畫面文字翻譯的呼叫。即使從散布的壓縮檔安裝，畫面文字仍以九種語言顯示，已在 WordPress 7.2 上確認。

@@ -4,7 +4,7 @@ Tags: translation, multilingual, muse
 Requires at least: 6.0
 Tested up to: 7.2
 Requires PHP: 7.4
-Stable tag: 2.0.2
+Stable tag: 2.0.3
 License: MIT
 License URI: https://opensource.org/licenses/MIT
 
@@ -100,6 +100,9 @@ El lugar donde se guardan las traducciones es el mismo que en la versión anteri
 Después de rehacer la clave en la pantalla de ajustes, vuelve a entregar la nueva clave en la pantalla de introducción segura. En la pantalla de entrega se te pedirá una clave API; se trata de la misma clave. La clave se guarda únicamente en el lado del servidor del espacio y no se muestra en pantalla.
 
 == Changelog ==
+
+= 2.0.3 =
+La especificación del espacio se actualizó tras una vuelta completa comprobada en un sitio real: la disposición de la pantalla se propone con un dibujo de referencia (assets/space-screen.svg en la distribución, redibujado con un nombre de sitio y de entrada ficticios), las palabras de la pantalla quedan en manos del propietario y del Muse que lo construye, y el registro del avance y de los resultados se limita al propietario, a su Muse y al trabajo lanzado por el espacio. El comportamiento del complemento no cambia; solo se elevó la versión mostrada.
 
 = 2.0.2 =
 Se eliminó la llamada que cargaba las traducciones de los textos de pantalla del complemento, siguiendo el aviso de Plugin Check. Los textos de pantalla siguen mostrándose en los nueve idiomas, comprobado en WordPress 7.2 con el complemento instalado desde el archivo distribuido.

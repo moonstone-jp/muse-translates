@@ -2,7 +2,7 @@
 /**
  * Plugin Name: Around the World with Muse
  * Description: Lets the site owner's Muse fluently translate posts, comments, and the site title and description into nine languages, each with its own address.
- * Version: 2.0.2
+ * Version: 2.0.3
  * Author: moonstonejp
  * License: MIT
  * License URI: https://opensource.org/licenses/MIT
@@ -35,7 +35,7 @@ if (!defined('ABSPATH')) {
  */
 final class Around_The_World_With_Muse
 {
-    const VERSION = '2.0.2';
+    const VERSION = '2.0.3';
 
     // Translation records. These names and shapes are unchanged from
     // earlier versions, so existing translations keep showing.

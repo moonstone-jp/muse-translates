@@ -1,0 +1,37 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="1180" viewBox="0 0 960 1180" role="img" aria-label="Around the World with Muse スペース画面の参考図">
+  <rect width="960" height="1180" fill="#f7f3ec"/>
+  <g font-family="Georgia, 'Hiragino Mincho ProN', 'Yu Mincho', serif" fill="#1f2733">
+    <text x="80" y="105" font-size="52" font-weight="700">Around the World with Muse</text>
+    <text x="80" y="158" font-size="25" fill="#5b6675">WordPressの記事の公開とコメントが書き込まれたかどうかを</text>
+    <text x="80" y="196" font-size="25" fill="#5b6675">監視しています</text>
+
+    <circle cx="92" cy="262" r="10" fill="#3d7a4a"/>
+    <text x="118" y="275" font-size="34" font-weight="700" fill="#3d7a4a">動作中</text>
+
+    <g font-size="26">
+      <line x1="80" y1="330" x2="880" y2="330" stroke="#ddd3c4" stroke-width="2"/>
+      <text x="80" y="385" fill="#5b6675">サイト</text>
+      <text x="330" y="385" fill="#2f4b7c" text-decoration="underline">example.com/blog/</text>
+      <line x1="80" y1="425" x2="880" y2="425" stroke="#ddd3c4" stroke-width="2"/>
+      <text x="80" y="480" fill="#5b6675">合鍵</text>
+      <text x="330" y="480">預かり済み</text>
+      <line x1="80" y1="520" x2="880" y2="520" stroke="#ddd3c4" stroke-width="2"/>
+      <text x="80" y="575" fill="#5b6675">最終巡回</text>
+      <text x="330" y="575">12月19日 09:42</text>
+      <text x="330" y="615" font-size="23" fill="#5b6675">通知はありませんでした</text>
+      <line x1="80" y1="655" x2="880" y2="655" stroke="#ddd3c4" stroke-width="2"/>
+    </g>
+
+    <text x="80" y="725" font-size="25" fill="#2f4b7c" text-decoration="underline">合鍵（APIキー）を渡し直す</text>
+
+    <text x="80" y="825" font-size="30" font-weight="700" fill="#2f4b7c">動作ログ</text>
+    <g font-size="26">
+      <text x="80" y="890" font-weight="700">投稿「春の便り」</text>
+      <text x="80" y="935" fill="#5b6675">09:35　Muse を起動しました</text>
+      <text x="80" y="980" fill="#5b6675">09:36　英語に翻訳しました</text>
+      <text x="80" y="1025" fill="#5b6675">09:36　フランス語に翻訳しました</text>
+      <text x="80" y="1070" fill="#5b6675">09:37　イタリア語に翻訳しました</text>
+      <text x="80" y="1115" fill="#5b6675">09:37　完了しました</text>
+    </g>
+  </g>
+</svg>

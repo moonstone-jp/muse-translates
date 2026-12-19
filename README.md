@@ -1,6 +1,6 @@
 # Around the World with Muse
 
-版 2.0.2（2026-12-19）
+版 2.0.3（2026-12-19）
 
 機械翻訳ではなく、持ち主の Muse が流暢に翻訳する、WordPress のための翻訳プラグインです。
 
@@ -40,10 +40,11 @@
 - 仕様書：`docs/SPEC.md`
 - スペースの仕様書：`docs/WAKE-UP-MUSE-SPACE.md`
 - 設置の案内：`docs/INSTALL-WAKE-UP-MUSE.md`
-- 更新の案内：`docs/updates/2.0.2.md`（形を単純にし直した 2.0.0 の案内は `docs/updates/2.0.0.md`）
+- 更新の案内：`docs/updates/2.0.3.md`（形を単純にし直した 2.0.0 の案内は `docs/updates/2.0.0.md`）
 - 変更の記録：`CHANGELOG.md`
 - プラグイン本体：`plugin/around-the-world-with-muse/`
 - 版：`version.json`
+- スペース画面の参考図：`assets/space-screen.svg`
 - 掲載用の画像：`assets/icon-128x128.gif`、`assets/icon-256x256.gif`（ペンを走らせる動きのあるアイコン）、`assets/icon-128x128.png`、`assets/icon-256x256.png`、`assets/banner-772x250.png`、`assets/banner-1544x500.png`
 
 利用許諾は MIT です。運営は moonstone（個人運営）で、Meta とは関係ありません。

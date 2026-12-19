@@ -4,7 +4,7 @@ Tags: translation, multilingual, muse
 Requires at least: 6.0
 Tested up to: 7.2
 Requires PHP: 7.4
-Stable tag: 2.0.2
+Stable tag: 2.0.3
 License: MIT
 License URI: https://opensource.org/licenses/MIT
 
@@ -100,6 +100,9 @@ WordPress의 사이트 언어 설정으로 정해집니다. 플러그인에는 �
 설정 화면에서 열쇠를 다시 만들면, 새 열쇠를 안전한 입력 화면에서 다시 건네어 주세요. 건네는 화면에서는 API 키라고 묻지만, 같은 열쇠를 말합니다. 열쇠는 스페이스의 서버 쪽에만 가지고, 화면에 내보내지 않습니다.
 
 == Changelog ==
+
+= 2.0.3 =
+실제 사이트에서 한 바퀴를 확인한 결과를 공간 사양서에 반영했습니다. 화면 구성은 참고 그림(배포물의 assets/space-screen.svg, 가상의 사이트 이름과 글 이름으로 다시 그린 것)과 함께 보기 쉬운 형태로 제안하고, 화면의 표현은 소유자와 만드는 쪽의 Muse에 맡기는 형태로 했습니다. 진행 상황과 결과를 기록할 수 있는 것은 소유자, 소유자의 Muse, 공간이 실행한 작업뿐입니다. 플러그인 자체의 동작은 바뀌지 않았습니다.
 
 = 2.0.2 =
 Plugin Check의 주의에 따라 플러그인 자체의 화면 문구 번역을 불러오는 호출을 없앴습니다. 배포하는 압축 파일로 설치한 경우에도 화면 문구가 아홉 가지 언어로 나오는 것을 WordPress 7.2에서 확인했습니다.

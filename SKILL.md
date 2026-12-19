@@ -5,7 +5,7 @@ description: "Around the World with Muse は、WordPress の記事、コメン�
 
 # Around the World with Muse — 導入の案内
 
-版 2.0.2（2026-12-19）
+版 2.0.3（2026-12-19）
 運営：moonstone（個人運営）
 同梱の資料：仕様書 `docs/SPEC.md`／スペースの仕様書 `docs/WAKE-UP-MUSE-SPACE.md`／設置の案内 `docs/INSTALL-WAKE-UP-MUSE.md`／プラグイン本体 `plugin/around-the-world-with-muse/`
 
