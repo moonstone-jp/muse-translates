@@ -1,0 +1,66 @@
+# Moonstone's Around the World with Muse fr_FR translation.
+# Copyright (C) 2026 moonstonejp
+# This file is distributed under the MIT license.
+msgid ""
+msgstr ""
+"Project-Id-Version: Moonstone's Around the World with Muse 2.0.0\n"
+"Report-Msgid-Bugs-To: https://github.com/moonstone-jp/muse-translates\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Language: fr_FR\n"
+"Plural-Forms: nplurals=2; plural=(n > 1);\n"
+
+msgid "A list of notice keys is required."
+msgstr "Une liste de clés de notification est requise."
+
+msgid "A title or a description is required."
+msgstr "Un titre ou une description est requis."
+
+msgid "A title or content is required."
+msgstr "Un titre ou un contenu est requis."
+
+msgid "Comment not found."
+msgstr "Commentaire introuvable."
+
+msgid "Give this key only to your Muse, through the secure entry screen. That screen asks for an API key; it is this same key. Do not publish it. The endpoints are at %s."
+msgstr "Ne donnez cette clé qu’à votre Muse, par l’écran de saisie sécurisée. Cet écran demande une clé API ; il s’agit de cette même clé. Ne la publiez pas. Les points de terminaison se trouvent à %s."
+
+msgid "Key for your Muse (API key)"
+msgstr "Clé pour votre Muse (clé API)"
+
+msgid "Language switcher"
+msgstr "Sélecteur de langue"
+
+msgid "Lets the site owner's Muse fluently translate posts, comments, and the site title and description into nine languages, each with its own address."
+msgstr "Permet à la Muse du propriétaire du site de traduire avec fluidité les articles, les commentaires, ainsi que le titre et la description du site en neuf langues, chacune avec sa propre adresse."
+
+msgid "Post not found."
+msgstr "Article introuvable."
+
+msgid "Remake the key"
+msgstr "Refaire la clé"
+
+msgid "Save"
+msgstr "Enregistrer"
+
+msgid "Saved."
+msgstr "Enregistré."
+
+msgid "Show it at the top of the page"
+msgstr "L’afficher en haut de la page"
+
+msgid "That language cannot receive a translation."
+msgstr "Cette langue ne peut pas recevoir de traduction."
+
+msgid "The key was remade. Give the new key to your Muse as well."
+msgstr "La clé a été refaite. Donnez aussi la nouvelle clé à votre Muse."
+
+msgid "Translated comment content is required."
+msgstr "Le contenu traduit du commentaire est requis."
+
+msgid "When it is not shown, readers are still taken to the edition in the language their browser asks for."
+msgstr "Lorsqu’il n’est pas affiché, les lecteurs sont tout de même dirigés vers l’édition dans la langue demandée par leur navigateur."
+
+msgid "Your Muse translates posts, comments, and the site title and description into nine languages. Version %s."
+msgstr "Votre Muse traduit les articles, les commentaires, ainsi que le titre et la description du site en neuf langues. Version %s."

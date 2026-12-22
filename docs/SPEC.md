@@ -1,8 +1,8 @@
-# Around the World with Muse 仕様書
+# Moonstone's Around the World with Muse 仕様書
 
-版 2.0.3（2026-12-19）
+版 2.0.4（2026-12-22）
 
-Around the World with Muse は WordPress のプラグインです。持ち主の Muse が、記事、コメント、サイトの題名と説明文だけを九つの言葉へ流暢に翻訳して登録し、言葉ごとのアドレスで表示します。機械翻訳は使いません。用意するものは、プラグインと、持ち主の Muse 側のスペースの二つだけです。スペースの完成形は `docs/WAKE-UP-MUSE-SPACE.md` に、設置の手順は `docs/INSTALL-WAKE-UP-MUSE.md` にあります。
+Moonstone's Around the World with Muse は WordPress のプラグインです。持ち主の Muse が、記事、コメント、サイトの題名と説明文だけを九つの言葉へ流暢に翻訳して登録し、言葉ごとのアドレスで表示します。機械翻訳は使いません。用意するものは、プラグインと、持ち主の Muse 側のスペースの二つだけです。スペースの完成形は `docs/WAKE-UP-MUSE-SPACE.md` に、設置の手順は `docs/INSTALL-WAKE-UP-MUSE.md` にあります。
 
 ## 言葉と原文
 
@@ -29,6 +29,7 @@ Around the World with Muse は WordPress のプラグインです。持ち主の
 - 言葉ごとにアドレスが分かれます。日本語も含め、九つの言葉すべてに接頭辞を付けます（例：`/ja/記事/`、`/en/記事/`、`/zh-cn/記事/`）。WordPress が下位の場所にあるときは、その後ろに付きます（例：`/blog/en/記事/`）。
 - 接頭辞の無いアドレスを開くと、その言葉の版へ自動的に飛びます。決め方は、覚えた言葉があればそれが優先され、無ければブラウザの言語で判別します。判別できないときと、ブラウザの言語が九つの言葉以外だったときは、英語の版へ飛びます。簡体字と繁体字は、ブラウザの言語の指定から分けます。
 - 接頭辞の付いたアドレスは、そのままその言葉で読みます。覚えた言葉やブラウザの言語で寄せ直すことはしません。
+- 素のパーマリンクのサイトでは、書き換え規則が働かず接頭辞付きのアドレスを解決できないため、言葉ごとの版は `?lang=` の形（例：`?p=123&lang=en`）にします。リンク、言葉の切り替え、検索エンジン向けの印もこの形にし、接頭辞付きのアドレスは作りません。言語の指定が無いアドレスは、覚えた言葉、ブラウザの言語、英語の順で `?lang=` 付きのアドレスへ送ります。`?lang=` 付きのアドレスでは送り直しません。
 - 画面に出る言葉の切り替えは、出す／出さないを選べます。これは設定画面で選べる唯一の選択です。出さない場合も、接頭辞の無いアドレスからの自動判別は働きます。切り替えで選んだ言葉は覚えられ、次に接頭辞の無いアドレスを開いたときに優先されます。
 - 翻訳がまだ無い言葉では、原文のまま表示します。機械翻訳で埋めることはしません。
 - 検索エンジン向けの印として、各版が自分自身を canonical とし、九つの版同士を hreflang で相互に示します。`x-default` は英語の版を指します。
@@ -46,7 +47,7 @@ Around the World with Muse は WordPress のプラグインです。持ち主の
 
 ## 設定画面
 
-設定画面（設定 → Around the World with Muse）にあるのは、次のものだけです。
+設定画面（設定 → Moonstone's Around the World with Muse）にあるのは、次のものだけです。
 
 - 「Muse への合鍵（APIキー）」の表示。
 - 合鍵を作り直すボタン。作り直したら、新しい合鍵を安全な入力の画面で渡し直す必要があります。渡す画面では APIキー と聞かれますが、同じ合鍵のことです。
@@ -55,45 +56,45 @@ Around the World with Muse は WordPress のプラグインです。持ち主の
 
 知らせをためる／ためないの設定、投稿とコメントを別々に切る設定、試験の知らせのボタンはありません。確かめ方は、実際に記事を投稿するか、コメントを承認することです。
 
-設定画面のアドレスは、サイトのアドレスの後ろに `/wp-admin/options-general.php?page=around-the-world-with-muse` を付けたものです。WordPress が下位の場所にあるときは、その場所を含めて作ります。
+設定画面のアドレスは、サイトのアドレスの後ろに `/wp-admin/options-general.php?page=moonstones-around-the-world-with-muse` を付けたものです。WordPress が下位の場所にあるときは、その場所を含めて作ります。
 
 ## 知らせ
 
 - 記事の公開とコメントの承認があると、知らせがプラグイン内にたまります。たまる知らせは最大100件で、同じ出来事の知らせは二重にたまりません。
-- スペースが1分ごとに「Muse への合鍵（APIキー）」を持って、知らせの受け口 `GET /wp-json/around-the-world-with-muse/v1/wake/notices` を見に来ます。
+- スペースが1分ごとに「Muse への合鍵（APIキー）」を持って、知らせの受け口 `GET /wp-json/moonstones-around-the-world-with-muse/v1/wake/notices` を見に来ます。
 - そのとき立っていた知らせ全部（たとえば投稿が一つ、コメントが一つ、コメントがもう一つ）を一つの仕事として、Muse を一度だけ起こします。起こされた Muse は、それぞれの原文を読んで八つの言葉へ翻訳し、登録します。
-- スペースは、知らせを受け取って記録し、起こす手続きまで済んだら、伝えた確認の受け口 `POST /wp-json/around-the-world-with-muse/v1/wake/notices/ack` へ、知らせの見分け名の一覧（`notice_keys`）を送ります。プラグインは、その知らせを消します。取りに来るだけでは消えません。
+- スペースは、知らせを受け取って記録し、起こす手続きまで済んだら、伝えた確認の受け口 `POST /wp-json/moonstones-around-the-world-with-muse/v1/wake/notices/ack` へ、知らせの見分け名の一覧（`notice_keys`）を送ります。プラグインは、その知らせを消します。取りに来るだけでは消えません。
 - 中継も、知らせ専用の合言葉もありません。認証は合鍵だけです。
 - 知らせが無い間、Muse は起きていません。見張っているのは、スペースのサーバー側のプログラムです。知らせは1分ほど遅れて届くことがあります。
 
 ## 受け口
 
-受け口はすべて合鍵が要ります。合鍵は見出し `X-Around-The-World-With-Muse-Key` に付けて送ります。合鍵が合わない場合、受け口は中身を返しません。合鍵は、記録、公開物、報告に書きません。
+受け口はすべて合鍵が要ります。合鍵は見出し `X-Moonstones-Around-The-World-With-Muse-Key` に付けて送ります。合鍵が合わない場合、受け口は中身を返しません。合鍵は、記録、公開物、報告に書きません。
 
-受け口の場所は、サイトのアドレスの後ろに `/wp-json/around-the-world-with-muse/v1/` を付けたものです。WordPress が下位の場所にあるときは、その場所を含めます。
+受け口の場所は、サイトのアドレスの後ろに `/wp-json/moonstones-around-the-world-with-muse/v1/` を付けたものです。WordPress が下位の場所にあるときは、その場所を含めます。
 
 ### 記事
 
-- 原文を読む：`GET /wp-json/around-the-world-with-muse/v1/posts/<記事番号>/source`
-- 翻訳の状態を見る：`GET /wp-json/around-the-world-with-muse/v1/posts/<記事番号>/translations`
-- 翻訳を登録する：`POST /wp-json/around-the-world-with-muse/v1/posts/<記事番号>/translations/<言葉>`。送るものは `title`（題名）、`content`（本文）、`excerpt`（抜粋）です。
+- 原文を読む：`GET /wp-json/moonstones-around-the-world-with-muse/v1/posts/<記事番号>/source`
+- 翻訳の状態を見る：`GET /wp-json/moonstones-around-the-world-with-muse/v1/posts/<記事番号>/translations`
+- 翻訳を登録する：`POST /wp-json/moonstones-around-the-world-with-muse/v1/posts/<記事番号>/translations/<言葉>`。送るものは `title`（題名）、`content`（本文）、`excerpt`（抜粋）です。
 
 ### コメント
 
-- 原文を読む：`GET /wp-json/around-the-world-with-muse/v1/comments/<コメント番号>/source`
-- 翻訳の状態を見る：`GET /wp-json/around-the-world-with-muse/v1/comments/<コメント番号>/translations`
-- 翻訳を登録する：`POST /wp-json/around-the-world-with-muse/v1/comments/<コメント番号>/translations/<言葉>`。送るものは `content`（本文）です。
+- 原文を読む：`GET /wp-json/moonstones-around-the-world-with-muse/v1/comments/<コメント番号>/source`
+- 翻訳の状態を見る：`GET /wp-json/moonstones-around-the-world-with-muse/v1/comments/<コメント番号>/translations`
+- 翻訳を登録する：`POST /wp-json/moonstones-around-the-world-with-muse/v1/comments/<コメント番号>/translations/<言葉>`。送るものは `content`（本文）です。
 
 ### サイトの題名と説明文
 
-- 原文を読む：`GET /wp-json/around-the-world-with-muse/v1/site/source`
-- 翻訳の状態を見る：`GET /wp-json/around-the-world-with-muse/v1/site/translations`
-- 翻訳を登録する：`POST /wp-json/around-the-world-with-muse/v1/site/translations/<言葉>`。送るものは `name`（題名）、`description`（説明文）です。
+- 原文を読む：`GET /wp-json/moonstones-around-the-world-with-muse/v1/site/source`
+- 翻訳の状態を見る：`GET /wp-json/moonstones-around-the-world-with-muse/v1/site/translations`
+- 翻訳を登録する：`POST /wp-json/moonstones-around-the-world-with-muse/v1/site/translations/<言葉>`。送るものは `name`（題名）、`description`（説明文）です。
 
 ### 知らせ
 
-- 知らせを取りに来る：`GET /wp-json/around-the-world-with-muse/v1/wake/notices`。たまっている知らせの一覧を返します。一件ごとに、見分け名（`notice_key`）、種類（投稿かコメントか）、対象の番号、題名など、仕事に必要な情報が入ります。合鍵そのものは含まれません。
-- 伝えた確認を返す：`POST /wp-json/around-the-world-with-muse/v1/wake/notices/ack`。送るものは、受け取って記録し、起こす手続きまで済んだ知らせの見分け名の一覧（`notice_keys`）です。その知らせがプラグイン内から消えます。
+- 知らせを取りに来る：`GET /wp-json/moonstones-around-the-world-with-muse/v1/wake/notices`。たまっている知らせの一覧を返します。一件ごとに、見分け名（`notice_key`）、種類（投稿かコメントか）、対象の番号、題名など、仕事に必要な情報が入ります。合鍵そのものは含まれません。
+- 伝えた確認を返す：`POST /wp-json/moonstones-around-the-world-with-muse/v1/wake/notices/ack`。送るものは、受け取って記録し、起こす手続きまで済んだ知らせの見分け名の一覧（`notice_keys`）です。その知らせがプラグイン内から消えます。
 
 言葉の指定は、上の表の記号を使います。翻訳の登録は、原文の言葉を除く八つの言葉へ行います。
 
@@ -115,12 +116,12 @@ Around the World with Muse は WordPress のプラグインです。持ち主の
 
 配布場所はこちらです。
 
-- [Around the World with Muse の配布場所](https://github.com/moonstone-jp/muse-translates)
+- [Moonstone's Around the World with Muse の配布場所](https://github.com/moonstone-jp/muse-translates)
 
 1. **サイトのアドレスを確かめる。** 分かっていなければ最初に聞きます。設定画面のアドレスと、プラグインを上げる画面のアドレス（サイトのアドレスの後ろに `/wp-admin/plugin-install.php?tab=upload` を付けたもの）を、サイトのアドレスに合わせて作ります。
-2. **プラグインをアップロードしてもらう。** 配布物から `plugin/around-the-world-with-muse/` を `around-the-world-with-muse.zip` に圧縮して持ち主に渡し、管理画面の「プラグイン → 新規追加 → プラグインのアップロード」から上げて入れ、有効にしてもらいます。上げる画面のアドレスは、押せるリンクで一つだけ渡します。ファイル転送でサーバーの置き場所へ直接入れる形は使いません。
+2. **プラグインをアップロードしてもらう。** 配布物から `plugin/moonstones-around-the-world-with-muse/` を `moonstones-around-the-world-with-muse.zip` に圧縮して持ち主に渡し、管理画面の「プラグイン → 新規追加 → プラグインのアップロード」から上げて入れ、有効にしてもらいます。上げる画面のアドレスは、押せるリンクで一つだけ渡します。ファイル転送でサーバーの置き場所へ直接入れる形は使いません。
 3. **合鍵を持ってきてもらって連携する。** 設定画面のアドレスを押せるリンクで一つだけ渡し、「Muse への合鍵（APIキー）」を安全な入力の画面で渡してもらいます。渡す画面では APIキー と聞かれることを、最初に添えます。受け取った合鍵はサーバー側の設定だけに置き、画面に出しません。記録、公開物、報告にも書きません。
-4. **受け口から原文が読めることを確かめる。** 合鍵を受け取って、`GET /wp-json/around-the-world-with-muse/v1/site/source` からサイトの原文が読めることを確かめるまで、設置は完了ではありません。読めなければ、合鍵の受け渡しや置き場所を直してから先へ進みます。ファイルの直接の書き換えや裏口で翻訳を登録して、合鍵の受け渡しを飛ばしてはなりません。翻訳はすべてプラグインの受け口から登録します。
+4. **受け口から原文が読めることを確かめる。** 合鍵を受け取って、`GET /wp-json/moonstones-around-the-world-with-muse/v1/site/source` からサイトの原文が読めることを確かめるまで、設置は完了ではありません。読めなければ、合鍵の受け渡しや置き場所を直してから先へ進みます。ファイルの直接の書き換えや裏口で翻訳を登録して、合鍵の受け渡しを飛ばしてはなりません。翻訳はすべてプラグインの受け口から登録します。
 5. **スペースを作る。** `docs/WAKE-UP-MUSE-SPACE.md` の完成形のとおりに作ります。スペースが外のプラグインの受け口を見に行く許可を求める画面が出ることを、案内で先に伝えます。出たら持ち主に許可してもらいます。許可しないと、知らせを受け取れません。
 6. **サイトの題名と説明文を訳して登録する。** 上の受け口の手順で、八つの言葉へ登録します。
 7. **実物で確かめる。** 言葉ごとのアドレス（日本語も接頭辞あり）で九つの版が出ること、接頭辞の無いアドレスが覚えた言葉かブラウザの言語の版へ飛ぶこと、接頭辞の付いたアドレスがそのまま読めること、各版の canonical が自分自身を指し、hreflang の印が九つの版同士で相互に出て、`x-default` が英語の版を指すこと、サイトマップ（`wp-sitemap.xml` と `sitemap/`）に九つの言葉すべてのアドレスが載ること、言葉の切り替えを出す／出さないの選択が効くことを確かめます。
@@ -133,10 +134,12 @@ Around the World with Muse は WordPress のプラグインです。持ち主の
 - 原文の言葉は、プラグインの既定の言葉の設定ではなく、WordPress のサイト言語設定から決まるようになります。更新の前に、サイト言語設定が原文の言葉になっていることを確かめてください。サイト言語が九つの言葉の外にある場合は、英語が原文の言葉として扱われます。
 - 設定画面は、合鍵の表示、合鍵を作り直すボタン、言葉の切り替えを出す／出さないの選択、保存するボタンだけになります。
 - 知らせは、設定で切る形ではなく、記事の公開とコメントの承認で常時たまる形になります。
-- 詳しくは `docs/updates/2.0.0.md` と `docs/updates/2.0.3.md` を見てください。
+- 詳しくは `docs/updates/2.0.0.md` と `docs/updates/2.0.4.md` を見てください。
 
 ## 名前の変更について
 
-このプラグインの名前は、WordPress.org の決まり（他人の製品名で始まる名前は許されない）に合わせて、Around the World with Muse に替えました。配布場所の名前は替わっていません。
+このプラグインの名前は、Moonstone's Around the World with Muse です。もとの名前は Muse Translates で、WordPress.org の決まり（他人の製品名で始まる名前は許されない）に合わせて Around the World with Muse に替え、さらに審査で名前の固有性を指摘されたため、版 2.0.4 で今の名前に替えました。配布場所の名前とアドレスは替わっていません。
 
-既に前の名前で入れているサイトでは、新しい圧縮ファイルを上げると、置き場所の名前が替わるため、別のプラグインとして入る形になります。古い方は止めてから消してください。翻訳の記録、合鍵、設定、たまっている知らせの置き場所は前の名前のときと同じにしてあるので、既存の翻訳はそのまま表示され、合鍵もそのまま使えます。受け口は新しい名前の場所に加えて、前の名前の場所でも受け付け、合鍵の見出しも前の名前のものを受け付けます。新しい設置では、新しい名前の受け口と見出しを使ってください。
+置き場所の名前（フォルダ名とファイル名）、設定画面の名前、受け口の場所、合鍵の見出しの名前は、新しい名前由来のものになっています。新しい設置では、新しい名前の受け口と見出しを使ってください。既に接続している持ち主の Muse が止まらないよう、受け口は前の名前の場所（around-the-world-with-muse と muse-translates）でも受け付け、合鍵の見出しも前の名前のものを受け付けます。
+
+既に前の名前で入れているサイトでは、新しい圧縮ファイルを上げると、置き場所の名前が替わるため、別のプラグインとして入る形になります。古い方は止めてから消してください。翻訳の記録、合鍵、設定、たまっている知らせの置き場所は前の名前のときと同じにしてあるので、既存の翻訳はそのまま表示され、合鍵もそのまま使えます。移行の処理は要りません。

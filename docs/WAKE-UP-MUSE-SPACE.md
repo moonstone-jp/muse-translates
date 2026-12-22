@@ -1,8 +1,8 @@
 # Wake Up Muse スペース仕様書
 
-版 2.0.3（2026-12-19）
+版 2.0.4（2026-12-22）
 
-Around the World with Muse に組み込む Wake Up Muse のうち、持ち主の Muse 側に置くスペースの完成形を記す文書です。プラグインが記事の公開やコメントの承認を知らせとしてプラグイン内にため（最大100件。同じ出来事の知らせは二重にたまりません）、このスペースが「Muse への合鍵（APIキー）」を持って1分ごとにプラグインの受け口を見に行き、そのとき立っていた知らせ全部を一つの仕事として、持ち主の Muse を一度起こします。起こされた Muse は、投稿なら記事の原文を、コメントならコメントの原文を読み、原文の言葉を除く八つの言葉へ翻訳して登録し、結果をこのスペースの記録に残します。
+Moonstone's Around the World with Muse に組み込む Wake Up Muse のうち、持ち主の Muse 側に置くスペースの完成形を記す文書です。プラグインが記事の公開やコメントの承認を知らせとしてプラグイン内にため（最大100件。同じ出来事の知らせは二重にたまりません）、このスペースが「Muse への合鍵（APIキー）」を持って1分ごとにプラグインの受け口を見に行き、そのとき立っていた知らせ全部を一つの仕事として、持ち主の Muse を一度起こします。起こされた Muse は、投稿なら記事の原文を、コメントならコメントの原文を読み、原文の言葉を除く八つの言葉へ翻訳して登録し、結果をこのスペースの記録に残します。
 
 九つの言葉は、日本語、英語、フランス語、簡体字、繁体字、韓国語、スペイン語、イタリア語、ドイツ語です。原文の言葉は WordPress のサイト言語設定から決まります。サイト言語が九つの言葉の外にある場合は、英語が原文の言葉として扱われます。
 
@@ -19,10 +19,10 @@ Around the World with Muse に組み込む Wake Up Muse のうち、持ち主の
 
 ## プラグインの受け口との約束
 
-受け口の場所は、サイトのアドレスの後ろに `/wp-json/around-the-world-with-muse/v1/` を付けたものです。WordPress が下位の場所にあるときは、その場所を含めます。合鍵は見出し `X-Around-The-World-With-Muse-Key` に付けて送ります。受け口はすべて合鍵が要ります。
+受け口の場所は、サイトのアドレスの後ろに `/wp-json/moonstones-around-the-world-with-muse/v1/` を付けたものです。WordPress が下位の場所にあるときは、その場所を含めます。合鍵は見出し `X-Moonstones-Around-The-World-With-Muse-Key` に付けて送ります。受け口はすべて合鍵が要ります。
 
-- 知らせを取りに行く：`GET /wp-json/around-the-world-with-muse/v1/wake/notices`。たまっている知らせの一覧を返します。一件ごとに、見分け名（`notice_key`）、種類（投稿かコメントか）、対象の番号、題名など、仕事に必要な情報が入ります。合鍵そのものは含まれません。取りに行くだけでは、プラグイン側から消えません。
-- 伝えた確認を返す：`POST /wp-json/around-the-world-with-muse/v1/wake/notices/ack`。受け取って記録し、起こす手続きまで済んだ知らせの見分け名の一覧（`notice_keys`）を送ると、その知らせがプラグイン内から消えます。
+- 知らせを取りに行く：`GET /wp-json/moonstones-around-the-world-with-muse/v1/wake/notices`。たまっている知らせの一覧を返します。一件ごとに、見分け名（`notice_key`）、種類（投稿かコメントか）、対象の番号、題名など、仕事に必要な情報が入ります。合鍵そのものは含まれません。取りに行くだけでは、プラグイン側から消えません。
+- 伝えた確認を返す：`POST /wp-json/moonstones-around-the-world-with-muse/v1/wake/notices/ack`。受け取って記録し、起こす手続きまで済んだ知らせの見分け名の一覧（`notice_keys`）を送ると、その知らせがプラグイン内から消えます。
 - 合鍵が合わない場合は、受け口は知らせを返しません。その理由を記録し、画面に出します。
 
 記事とコメントの原文を読む受け口と、翻訳を登録する受け口は、仕様書 `docs/SPEC.md` の受け口の節にあります。起こされた Muse は、知らせの種類と対象の番号から、それらの受け口を使います。
@@ -66,8 +66,8 @@ Around the World with Muse に組み込む Wake Up Muse のうち、持ち主の
 
 - Wake Up Muse の知らせで起きたことと、そのとき立っていた知らせ全部の一覧（種類、対象の番号、題名）をそのまま。
 - 知らせごとの仕事：
-  - 投稿の知らせ：記事の原文を読む受け口 `GET /wp-json/around-the-world-with-muse/v1/posts/<記事番号>/source` から原文を読み、原文の言葉を除く八つの言葉へ流暢に翻訳し、翻訳を登録する受け口 `POST /wp-json/around-the-world-with-muse/v1/posts/<記事番号>/translations/<言葉>` へ言葉ごとに登録すること。送るものは `title`（題名）、`content`（本文）、`excerpt`（抜粋）です。
-  - コメントの知らせ：コメントの原文を読む受け口 `GET /wp-json/around-the-world-with-muse/v1/comments/<コメント番号>/source` から原文を読み、原文の言葉を除く八つの言葉へ流暢に翻訳し、翻訳を登録する受け口 `POST /wp-json/around-the-world-with-muse/v1/comments/<コメント番号>/translations/<言葉>` へ言葉ごとに登録すること。送るものは `content`（本文）です。
+  - 投稿の知らせ：記事の原文を読む受け口 `GET /wp-json/moonstones-around-the-world-with-muse/v1/posts/<記事番号>/source` から原文を読み、原文の言葉を除く八つの言葉へ流暢に翻訳し、翻訳を登録する受け口 `POST /wp-json/moonstones-around-the-world-with-muse/v1/posts/<記事番号>/translations/<言葉>` へ言葉ごとに登録すること。送るものは `title`（題名）、`content`（本文）、`excerpt`（抜粋）です。
+  - コメントの知らせ：コメントの原文を読む受け口 `GET /wp-json/moonstones-around-the-world-with-muse/v1/comments/<コメント番号>/source` から原文を読み、原文の言葉を除く八つの言葉へ流暢に翻訳し、翻訳を登録する受け口 `POST /wp-json/moonstones-around-the-world-with-muse/v1/comments/<コメント番号>/translations/<言葉>` へ言葉ごとに登録すること。送るものは `content`（本文）です。
 - 翻訳の質：機械翻訳の言い回しではなく、その言葉で自然に読める文章にすること。固有名詞の読みや意味が分からないときは、推測せず調べてから訳すこと。
 - 合鍵の扱い：受け口へは、設置のときに連携した「Muse への合鍵（APIキー）」を使うこと。合鍵が手元に無くて読めない場合は、推測で進めず、その理由を結果として記録すること。合鍵は、記録、報告、公開物に書かないこと。
 - 結果の残し方：仕事が終わったら、このスペースの「仕事の結果を記録する」操作で、知らせの見分け名ごとに、結果（入った言葉、失敗した場合は理由）を記録すること。記録が正であり、報告だけでは済んだことにしません。
