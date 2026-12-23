@@ -2,7 +2,7 @@
   <rect width="960" height="1180" fill="#f7f3ec"/>
   <g font-family="Georgia, 'Hiragino Mincho ProN', 'Yu Mincho', serif" fill="#1f2733">
     <text x="80" y="105" font-size="42" font-weight="700">Moonstone's Around the World with Muse</text>
-    <text x="80" y="158" font-size="25" fill="#5b6675">WordPressの記事の公開とコメントが書き込まれたかどうかを</text>
+    <text x="80" y="158" font-size="25" fill="#5b6675">WordPressの記事の公開・更新とコメントが書き込まれたかどうかを</text>
     <text x="80" y="196" font-size="25" fill="#5b6675">監視しています</text>
 
     <circle cx="92" cy="262" r="10" fill="#3d7a4a"/>

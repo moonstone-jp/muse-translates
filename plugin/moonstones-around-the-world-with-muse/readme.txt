@@ -4,7 +4,7 @@ Tags: translation, multilingual, muse
 Requires at least: 6.0
 Tested up to: 7.2
 Requires PHP: 7.4
-Stable tag: 2.0.4
+Stable tag: 2.0.6
 License: MIT
 License URI: https://opensource.org/licenses/MIT
 
@@ -20,9 +20,9 @@ Each language has its own address. All nine languages, Japanese included, carry 
 
 Each edition carries marks for search engines (canonical and hreflang), and x-default points to the English edition. The sitemap (wp-sitemap.xml) lists the addresses of all nine languages. There is also an entrance without an extension (sitemap/).
 
-When a post is published or a comment is approved, a notice is stored inside this plugin (up to 100 notices; the same event is never stored twice). A space on your Muse side comes to the notices endpoint once a minute, carrying the "Key for your Muse (API key)", and wakes your Muse once for all the notices standing at that moment, as one job. The Muse that wakes reads the originals, translates them into eight languages, and registers them through the endpoints. While there are no notices, Muse is not awake. What watches is a program on the server side of the space. There is no relay and no separate secret word for notices.
+When a post is published, when the title, body, or excerpt of an already published post or page is updated, or when a comment is approved, a notice is stored inside this plugin (up to 100 notices; the same event is never stored twice). A space on your Muse side comes to the notices endpoint once a minute, carrying the "Key for your Muse (API key)", and wakes your Muse once for all the notices standing at that moment, as one job. The Muse that wakes reads the originals, translates them into eight languages, and registers them through the endpoints. While there are no notices, Muse is not awake. What watches is a program on the server side of the space. There is no relay and no separate secret word for notices.
 
-The settings screen (Settings → Moonstone's Around the World with Muse) holds only the display of the key, the button that remakes the key, the choice of showing or hiding the language switcher, and the save button. There is no setting to store or not store notices, no setting to switch posts and comments separately, and no test-notice button. The way to check is to actually publish a post or approve a comment.
+The settings screen (Settings → Moonstone's Around the World with Muse) holds only the display of the key, the button that remakes the key, the choice of showing or hiding the language switcher, and the save button. There is no setting to store or not store notices, no setting to switch posts and comments separately, and no test-notice button. The way to check is to actually publish a post, update an already published post, or approve a comment.
 
 Posts and comments whose translation has not arrived yet are shown in the original language.
 
@@ -34,7 +34,7 @@ The license is MIT.
 
 This plugin itself sends nothing to any external service, and no external machine-translation service is used. Translation is done by the site owner's own Muse, as described above.
 
-Notices of a published post and an approved comment are stored inside this plugin. A space on your Muse side comes to the plugin endpoint (wp-json/moonstones-around-the-world-with-muse/v1/wake/notices) carrying the "Key for your Muse (API key)" to collect them. Once the space has received the notices and woken Muse, it returns an acknowledgement (wp-json/moonstones-around-the-world-with-muse/v1/wake/notices/ack), and those notices disappear from inside the plugin.
+Notices of a published post, an updated published post, and an approved comment are stored inside this plugin. A space on your Muse side comes to the plugin endpoint (wp-json/moonstones-around-the-world-with-muse/v1/wake/notices) carrying the "Key for your Muse (API key)" to collect them. Once the space has received the notices and woken Muse, it returns an acknowledgement (wp-json/moonstones-around-the-world-with-muse/v1/wake/notices/ack), and those notices disappear from inside the plugin.
 
 For translation, your Muse reads the originals from the endpoints, carrying the key, and registers the translations through the endpoints. The endpoints for posts, comments, and the site title and description all require the key (the header X-Moonstones-Around-The-World-With-Muse-Key). When the key does not match, the endpoints return nothing of the contents.
 
@@ -59,7 +59,7 @@ The distribution place is here: https://github.com/moonstone-jp/muse-translates
 3. Open the settings screen address Muse tells you (the site address followed by /wp-admin/options-general.php?page=moonstones-around-the-world-with-muse), bring the "Key for your Muse (API key)", and hand it over on the secure entry screen to connect. That screen asks for an API key; it is this same key. Installation is not complete until the key has been received and the originals can be read from the endpoints.
 4. Muse builds the space. A screen may appear asking permission for the space to go and look at the plugin endpoint outside. If it appears, allow it. Without permission, notices cannot be received. The key is held only on the server side of the space and is not shown on the screen.
 5. Muse registers the translations of the site title and description.
-6. Actually publish a post or approve a comment, and check one full round. There is no test-notice button. In about a minute, Muse is woken and the translations are registered. The result can be checked in the records on the space screen.
+6. Actually publish a post, update an already published post, or approve a comment, and check one full round. There is no test-notice button. In about a minute, Muse is woken and the translations are registered. The result can be checked in the records on the space screen.
 
 == Frequently Asked Questions ==
 
@@ -85,7 +85,7 @@ A companion Space on your Muse side, together with your Muse account. Only two t
 
 = Can notices be stopped, or posts and comments switched separately? =
 
-No. There is no setting to store or not store notices, no setting to switch posts and comments separately, and no test-notice button. When a post is published or a comment is approved, a notice is stored (up to 100 notices; the same event is never stored twice), the space comes to look once a minute, and your Muse is woken once for all the notices standing at that moment, as one job. The way to check is to actually publish a post or approve a comment.
+No. There is no setting to store or not store notices, no setting to switch posts and comments separately, and no test-notice button. When a post is published, when the title, body, or excerpt of an already published post or page is updated, or when a comment is approved, a notice is stored (up to 100 notices; the same event is never stored twice), the space comes to look once a minute, and your Muse is woken once for all the notices standing at that moment, as one job. The way to check is to actually publish a post, update an already published post, or approve a comment.
 
 = Does the plugin send anything outside? =
 
@@ -100,6 +100,12 @@ The places where translation records are kept are the same as in earlier version
 After remaking the key on the settings screen, hand the new key over again on the secure entry screen. That screen asks for an API key; it is this same key. The key is held only on the server side of the space and is not shown on the screen.
 
 == Changelog ==
+
+= 2.0.6 =
+Fixed the language switcher on posts whose address contains a percent-encoded post name, such as a Japanese title: switching language now goes to the same post in the other language instead of the home page. Query strings with percent-encoded values are also read without removing those values. This version also includes the 2.0.5 change, where updating a published post stores a translation notice.
+
+= 2.0.5 =
+Updating the title, body, or excerpt of an already published post or page now stores a translation notice, so existing translations are translated again from the new original instead of being left as they were. Autosaves, revisions, draft updates, changes to private status, and saves that change none of those fields store no notice. If the same post is updated again while its notice is still waiting, the older notice is replaced by the newest one.
 
 = 2.0.4 =
 Renamed to Moonstone's Around the World with Muse following the WordPress.org plugin directory review, with the description clarified, the language-switcher script enqueued in the standard way, translation files left to translate.wordpress.org, stored translations escaped and sanitized on output and on saving, and language editions using the ?lang= form on sites with plain permalinks. Existing translation records, the key, and the endpoints from before the rename keep working.

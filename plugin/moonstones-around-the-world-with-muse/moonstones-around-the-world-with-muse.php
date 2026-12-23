@@ -2,7 +2,7 @@
 /**
  * Plugin Name: Moonstone's Around the World with Muse
  * Description: Your own Muse, Meta's personal AI agent, translates posts, comments, and the site title and description into nine languages. No external machine translation service is used.
- * Version: 2.0.4
+ * Version: 2.0.6
  * Author: moonstonejp
  * License: MIT
  * License URI: https://opensource.org/licenses/MIT
@@ -28,7 +28,7 @@ if (!defined('ABSPATH')) {
  * through the authenticated endpoints of this plugin. Each language
  * has its own address, including the original language.
  *
- * Publishing a post or approving a comment stores a notice inside
+ * Publishing or updating a post, or approving a comment, stores a notice inside
  * this plugin. A Wake Up Muse space owned by the site owner polls
  * the notices endpoint once a minute with the same key, wakes the
  * owner's Muse, and the standing notices are translated together.
@@ -36,7 +36,7 @@ if (!defined('ABSPATH')) {
  */
 final class Moonstones_Around_The_World_With_Muse
 {
-    const VERSION = '2.0.4';
+    const VERSION = '2.0.6';
 
     // Translation records. These names and shapes are unchanged from
     // earlier versions, so existing translations keep showing.
@@ -253,8 +253,7 @@ final class Moonstones_Around_The_World_With_Muse
         if (empty($_SERVER['REQUEST_URI'])) {
             return $do_parse;
         }
-        $uri = sanitize_text_field(wp_unslash($_SERVER['REQUEST_URI']));
-        $path = (string) wp_parse_url($uri, PHP_URL_PATH);
+        $path = self::request_path();
         $home = self::home_path();
         if ($home !== '' && $path !== $home && strpos($path, $home . '/') !== 0) {
             return $do_parse;
@@ -277,6 +276,24 @@ final class Moonstones_Around_The_World_With_Muse
             self::$request_rest = $rest;
         }
         return $do_parse;
+    }
+
+    /**
+     * Path of the address being read, with percent-encoded parts
+     * kept as they are. sanitize_text_field() removes
+     * percent-encoded parts, which would erase a Japanese post
+     * name from the address and leave only the language prefix,
+     * so the address is read without it; only control characters
+     * and spaces, which never belong in an address, are removed.
+     * The path is only matched against known shapes here and is
+     * escaped again wherever it is printed or redirected to.
+     */
+    private static function request_path()
+    {
+        $uri = isset($_SERVER['REQUEST_URI'])
+            ? (string) wp_unslash($_SERVER['REQUEST_URI']) : '/';
+        $uri = (string) preg_replace('/[\x00-\x20\x7f]/', '', $uri);
+        return (string) wp_parse_url($uri, PHP_URL_PATH);
     }
 
     /** Language codes as a rewrite-rule pattern. */
@@ -501,10 +518,7 @@ final class Moonstones_Around_The_World_With_Muse
     {
         $rest = self::$request_rest;
         if ($rest === null) {
-            $path = (string) wp_parse_url(
-                sanitize_text_field(wp_unslash($_SERVER['REQUEST_URI'] ?? '/')),
-                PHP_URL_PATH
-            );
+            $path = self::request_path();
             $home = self::home_path();
             $rest = $home !== '' && strpos($path, $home) === 0
                 ? substr($path, strlen($home)) : $path;
@@ -521,7 +535,16 @@ final class Moonstones_Around_The_World_With_Muse
         }
         $query = [];
         if (!empty($_SERVER['QUERY_STRING'])) {
-            parse_str(sanitize_text_field(wp_unslash($_SERVER['QUERY_STRING'])), $query);
+            // Percent-encoded values are kept as they are;
+            // sanitize_text_field() would remove them.
+            parse_str(
+                (string) preg_replace(
+                    '/[\x00-\x20\x7f]/',
+                    '',
+                    (string) wp_unslash($_SERVER['QUERY_STRING'])
+                ),
+                $query
+            );
             unset($query['lang']);
         }
         if (self::uses_plain_permalinks()) {
@@ -767,10 +790,7 @@ final class Moonstones_Around_The_World_With_Muse
         }
         $rest = self::$request_rest;
         if ($rest === null) {
-            $path = (string) wp_parse_url(
-                sanitize_text_field(wp_unslash($_SERVER['REQUEST_URI'] ?? '/')),
-                PHP_URL_PATH
-            );
+            $path = self::request_path();
             $home_path = self::home_path();
             $rest = $home_path !== '' && strpos($path, $home_path) === 0
                 ? substr($path, strlen($home_path)) : $path;
@@ -1737,13 +1757,14 @@ final class Moonstones_Around_The_World_With_Muse
      * Body of a post notice: the least the woken Muse needs to
      * start work. The key itself is never included.
      */
-    private static function wake_post_body($post)
+    private static function wake_post_body($post, $event = 'published')
     {
+        $is_update = $event === 'updated';
         $excerpt = trim((string) $post->post_excerpt) !== ''
             ? self::wake_excerpt_text($post->post_excerpt)
             : self::wake_excerpt_text($post->post_content);
         $lines = [
-            '種類：投稿',
+            $is_update ? '種類：投稿（更新）' : '種類：投稿（公開）',
             self::wake_site_line(),
             '記事番号：' . (int) $post->ID,
             '記事の題名：' . $post->post_title,
@@ -1752,8 +1773,11 @@ final class Moonstones_Around_The_World_With_Muse
             '翻訳を登録する受け口：' . rest_url('moonstones-around-the-world-with-muse/v1/posts/' . (int) $post->ID . '/translations/')
                 . '<言葉>',
             '言葉：' . self::wake_language_list_text(),
-            'お願い：合鍵を使って原文を読み、言葉の一覧の言葉へ翻訳して、言葉ごとに登録してください。'
-                . '合鍵はこの知らせに含まれていません。連携済みの合鍵を使ってください。',
+            $is_update
+                ? 'お願い：これは公開済み記事の更新です。合鍵を使って新しい原文を読み、既にある翻訳も含め、言葉の一覧の言葉すべてへ訳し直して、言葉ごとに登録してください。既に翻訳済みであることを理由に飛ばさないでください。'
+                    . '合鍵はこの知らせに含まれていません。連携済みの合鍵を使ってください。'
+                : 'お願い：合鍵を使って原文を読み、言葉の一覧の言葉へ翻訳して、言葉ごとに登録してください。'
+                    . '合鍵はこの知らせに含まれていません。連携済みの合鍵を使ってください。',
         ];
         return implode("\n", $lines);
     }
@@ -1781,6 +1805,44 @@ final class Moonstones_Around_The_World_With_Muse
     }
 
     /**
+     * The post number a standing post notice belongs to. Notices
+     * stored by earlier versions carry it only in the body.
+     */
+    private static function wake_notice_post_id($notice)
+    {
+        if (!empty($notice['target_id'])) {
+            return (int) $notice['target_id'];
+        }
+        if (!empty($notice['body'])
+            && preg_match('/^記事番号：([0-9]+)$/mu', (string) $notice['body'], $matches)) {
+            return (int) $matches[1];
+        }
+        return 0;
+    }
+
+    /**
+     * Store a post notice, replacing any standing notice for the
+     * same post. Consecutive edits therefore leave only the newest
+     * notice, and an acknowledgement for an older notice that was
+     * already collected cannot remove the newer one.
+     */
+    private static function wake_enqueue_post($post, $event)
+    {
+        $stamp = !empty($post->post_modified_gmt) ? $post->post_modified_gmt : $post->post_date_gmt;
+        return self::wake_enqueue(
+            'post',
+            $event === 'updated' ? '投稿更新の知らせ' : '投稿の知らせ',
+            self::wake_post_body($post, $event),
+            self::wake_notice_key('post', (int) $post->ID, $stamp),
+            [
+                'target_id' => (int) $post->ID,
+                'event'     => (string) $event,
+            ],
+            (int) $post->ID
+        );
+    }
+
+    /**
      * Store a notice inside this plugin. The space polls once a
      * minute with the key, takes the standing notices, and wakes
      * the owner's Muse once for all of them. A notice with the
@@ -1788,19 +1850,28 @@ final class Moonstones_Around_The_World_With_Muse
      * are kept, oldest first out. Storing never breaks the post
      * or comment itself.
      */
-    public static function wake_enqueue($kind, $title, $body, $notice_key)
+    public static function wake_enqueue($kind, $title, $body, $notice_key, $extra = [], $replace_post_id = 0)
     {
         $queue = self::wake_queue();
+        if ((int) $replace_post_id > 0) {
+            foreach ($queue as $standing_key => $standing) {
+                if (is_array($standing)
+                    && ($standing['kind'] ?? '') === 'post'
+                    && self::wake_notice_post_id($standing) === (int) $replace_post_id) {
+                    unset($queue[$standing_key]);
+                }
+            }
+        }
         if (isset($queue[$notice_key])) {
             return false;
         }
-        $queue[$notice_key] = [
+        $queue[$notice_key] = array_merge([
             'notice_key' => (string) $notice_key,
             'kind'       => (string) $kind,
             'title'      => (string) $title,
             'body'       => (string) $body,
             'created'    => current_time('mysql'),
-        ];
+        ], is_array($extra) ? $extra : []);
         if (count($queue) > 100) {
             $queue = array_slice($queue, -100, null, true);
         }
@@ -1851,8 +1922,9 @@ final class Moonstones_Around_The_World_With_Muse
     }
 
     /**
-     * A post becoming published stores a notice. Editing an
-     * already published post does not. Posts and pages only.
+     * A post becoming published stores a notice. Posts and pages
+     * only. An already published post is handled by the update
+     * handler below, so one save never stores both notices.
      *
      * @param string  $new_status New status.
      * @param string  $old_status Old status.
@@ -1872,13 +1944,41 @@ final class Moonstones_Around_The_World_With_Muse
         if (function_exists('wp_is_post_autosave') && wp_is_post_autosave($post)) {
             return;
         }
-        $stamp = !empty($post->post_modified_gmt) ? $post->post_modified_gmt : $post->post_date_gmt;
-        self::wake_enqueue(
-            'post',
-            '投稿の知らせ',
-            self::wake_post_body($post),
-            self::wake_notice_key('post', (int) $post->ID, $stamp)
-        );
+        self::wake_enqueue_post($post, 'published');
+    }
+
+    /**
+     * Updating an already published post stores a notice when the
+     * title, body, or excerpt actually changed. Drafts, private
+     * posts, autosaves, revisions, and saves that change none of
+     * those three fields store nothing.
+     *
+     * @param int     $post_id     Post number.
+     * @param WP_Post $post_after  Post after the update.
+     * @param WP_Post $post_before Post before the update.
+     */
+    public static function wake_on_post_updated($post_id, $post_after, $post_before)
+    {
+        if (!$post_after || !$post_before) {
+            return;
+        }
+        if ($post_after->post_status !== 'publish' || $post_before->post_status !== 'publish') {
+            return;
+        }
+        if (!in_array($post_after->post_type, ['post', 'page'], true)) {
+            return;
+        }
+        if ((defined('DOING_AUTOSAVE') && DOING_AUTOSAVE)
+            || (function_exists('wp_is_post_revision') && wp_is_post_revision($post_after))
+            || (function_exists('wp_is_post_autosave') && wp_is_post_autosave($post_after))) {
+            return;
+        }
+        if ((string) $post_after->post_title === (string) $post_before->post_title
+            && (string) $post_after->post_content === (string) $post_before->post_content
+            && (string) $post_after->post_excerpt === (string) $post_before->post_excerpt) {
+            return;
+        }
+        self::wake_enqueue_post($post_after, 'updated');
     }
 
     /** Store a notice for an approved comment. */
@@ -1896,7 +1996,11 @@ final class Moonstones_Around_The_World_With_Muse
             'comment',
             'コメントの知らせ',
             self::wake_comment_body($comment),
-            self::wake_notice_key('comment', (int) $comment->comment_ID, $stamp)
+            self::wake_notice_key('comment', (int) $comment->comment_ID, $stamp),
+            [
+                'target_id' => (int) $comment->comment_ID,
+                'event'     => 'approved',
+            ]
         );
     }
 
@@ -2066,5 +2170,6 @@ add_filter('document_title_parts', ['Moonstones_Around_The_World_With_Muse', 'fi
 add_filter('single_post_title', ['Moonstones_Around_The_World_With_Muse', 'filter_single_post_title'], 10, 2);
 add_filter('comment_text', ['Moonstones_Around_The_World_With_Muse', 'filter_comment_text'], 10, 2);
 add_action('transition_post_status', ['Moonstones_Around_The_World_With_Muse', 'wake_on_post_status'], 10, 3);
+add_action('post_updated', ['Moonstones_Around_The_World_With_Muse', 'wake_on_post_updated'], 10, 3);
 add_action('comment_post', ['Moonstones_Around_The_World_With_Muse', 'wake_on_comment_post'], 10, 2);
 add_action('transition_comment_status', ['Moonstones_Around_The_World_With_Muse', 'wake_on_comment_status'], 10, 3);
